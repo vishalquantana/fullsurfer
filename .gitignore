@@ -1,0 +1,10 @@
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# Build output and the generated project (run `xcodegen generate`).
+/build/
+/DuoBrowser.xcodeproj/
+.DS_Store
+
+# Personal signing team, bundle ID and home page.
+/Local.xcconfig

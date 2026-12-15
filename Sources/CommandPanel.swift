@@ -1,0 +1,137 @@
+import SwiftUI
+
+struct CommandPanel: View {
+    @EnvironmentObject var model: BrowserModel
+    @State private var address = ""
+    @FocusState private var addressFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Capsule().fill(.white.opacity(0.3)).frame(width: 36, height: 4)
+
+            addressBar
+            controls
+            favourites
+            tabStrip
+
+            Text("2-finger tap: this panel  ·  2-finger swipe ←/→: tabs  ·  ↓: reload  ·  edge swipe: back/forward")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.45))
+                .multilineTextAlignment(.center)
+        }
+        .padding(16)
+        .frame(maxWidth: 640)
+        .background(Theme.navy.opacity(0.92), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+        .onAppear { address = model.currentTab?.webView.url?.absoluteString ?? "" }
+        .gesture(DragGesture().onEnded { if $0.translation.height > 60 { model.closePanel() } })
+    }
+
+    private var addressBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "globe").foregroundStyle(.white.opacity(0.5))
+            TextField("Search or enter address", text: $address)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.webSearch)
+                .submitLabel(.go)
+                .focused($addressFocused)
+                .onSubmit { model.go(address) }
+            if !address.isEmpty {
+                Button { address = ""; addressFocused = true } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.4))
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 46)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var controls: some View {
+        let wv = model.currentTab?.webView
+        return HStack(spacing: 0) {
+            control("chevron.left", enabled: wv?.canGoBack ?? false) { wv?.goBack(); model.closePanel() }
+            control("chevron.right", enabled: wv?.canGoForward ?? false) { wv?.goForward(); model.closePanel() }
+            control("arrow.clockwise") { model.reload(); model.closePanel() }
+            control(model.desktopMode ? "desktopcomputer" : "iphone") { model.toggleDesktop() }
+            control("square.and.arrow.up") { share() }
+            control("plus") { model.newTab(); address = "" ; addressFocused = true }
+        }
+        .id(model.revision)
+    }
+
+    private func control(_ symbol: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .medium))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(.white.opacity(enabled ? 0.9 : 0.25))
+        .disabled(!enabled)
+    }
+
+    private var favourites: some View {
+        HStack(spacing: 8) {
+            ForEach(model.favourites) { fav in
+                Button { model.go(fav.url) } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: fav.symbol).font(.system(size: 18))
+                        Text(fav.title).font(.caption2.weight(.medium)).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(
+                        fav.url == BrowserModel.home ? Theme.rust.opacity(0.85) : .white.opacity(0.08),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
+                }
+                .foregroundStyle(.white)
+            }
+        }
+    }
+
+    private var tabStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(model.tabs) { tab in
+                    let active = tab.id == model.currentTab?.id
+                    HStack(spacing: 8) {
+                        Text(tab.title)
+                            .font(.footnote.weight(active ? .semibold : .regular))
+                            .lineLimit(1)
+                            .frame(maxWidth: 150, alignment: .leading)
+                        Button { model.closeTab(tab) } label: {
+                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                                .frame(width: 24, height: 24)
+                        }
+                        .foregroundStyle(.white.opacity(0.5))
+                    }
+                    .padding(.leading, 12)
+                    .padding(.trailing, 4)
+                    .frame(height: 36)
+                    .background(.white.opacity(active ? 0.18 : 0.06), in: Capsule())
+                    .overlay(Capsule().stroke(active ? Theme.rust : .clear, lineWidth: 1))
+                    .foregroundStyle(.white)
+                    .onTapGesture {
+                        model.select(tab)
+                        address = tab.webView.url?.absoluteString ?? ""
+                    }
+                }
+            }
+        }
+        .id(model.revision)
+    }
+
+    private func share() {
+        guard let url = model.currentTab?.webView.url,
+              let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let root = scene.keyWindow?.rootViewController else { return }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = root.view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: root.view.bounds.midX, y: root.view.bounds.maxY - 80, width: 1, height: 1)
+        root.present(sheet, animated: true)
+    }
+}

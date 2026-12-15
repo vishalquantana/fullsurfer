@@ -1,0 +1,13 @@
+// Defaults for everyone. Put your own values in Local.xcconfig (gitignored);
+// anything set there wins.
+
+// Your Apple Developer team ID (Xcode > Settings > Accounts, or developer.apple.com > Membership).
+DEVELOPMENT_TEAM =
+
+// Must be unique to you if you sign with a personal team.
+PRODUCT_BUNDLE_IDENTIFIER = com.example.duobrowser
+
+// Host the app opens on first launch and for new tabs (https is assumed).
+DUO_HOME_HOST = www.google.com
+
+#include? "Local.xcconfig"
