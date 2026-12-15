@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How FullSurfer was built in one afternoon</title>
+<meta name="description" content="A plain-language walkthrough of how an open-source full-screen iPhone browser for the iPhone Duo was built in an afternoon with AI coding agents: the design choices, the signing gotchas and the honest list of what is still open.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://fullsurfer.quantana.app/">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="FullSurfer">
+<meta property="og:title" content="How FullSurfer was built in one afternoon">
+<meta property="og:description" content="A full-screen iPhone browser for the iPhone Duo, built with AI coding agents. The reasoning, the gotchas and what is still open.">
+<meta property="og:url" content="https://fullsurfer.quantana.app/">
+<meta property="og:image" content="https://fullsurfer.quantana.app/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FullSurfer app icon beside the title: How FullSurfer was built in one afternoon">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How FullSurfer was built in one afternoon">
+<meta name="twitter:description" content="A full-screen iPhone browser for the iPhone Duo, built with AI coding agents. The reasoning, the gotchas and what is still open.">
+<meta name="twitter:image" content="https://fullsurfer.quantana.app/og.png">
+<meta name="twitter:image:alt" content="FullSurfer app icon beside the title: How FullSurfer was built in one afternoon">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --paper:#F3EFE6; --paper-deep:#E9E3D6; --card:#FFFFFF;
+  --ink:#15213B; --ink-soft:#2A3654; --muted:#5B6478;
+  --accent:#A8432D; --accent-soft:#F5E6E1; --line:#DDD6C7;
+  --serif:'IBM Plex Serif',Georgia,serif;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#0F1726; --paper-deep:#0B111E; --card:#172036; --ink:#EDE8DD; --ink-soft:#D5D0C5; --muted:#9AA3B5; --accent:#D0694F; --accent-soft:#2A2230; --line:#2A3550}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink-soft);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+body::before{content:"";display:block;height:4px;background:var(--accent)}
+a{color:var(--accent);text-underline-offset:3px}
+a:hover{color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{width:min(720px,100% - 32px);margin:0 auto}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* masthead */
+.masthead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:18px 0 14px;border-bottom:1px solid var(--line)}
+.wordmark{font:600 20px/1 var(--serif);letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.issue{font:400 12px/1.3 var(--mono);color:var(--muted);text-align:right}
+
+/* hero */
+.hero{padding:40px 0 8px}
+.hero-top{display:flex;gap:18px;align-items:center;margin-bottom:22px}
+.hero-top img{width:84px;height:84px;border-radius:19px;border:1px solid var(--line);flex:none}
+.kicker{font:500 12px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+h1{font:600 clamp(32px,7.5vw,50px)/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink);margin:0}
+.lede{font-size:18px;line-height:1.55;color:var(--ink-soft);margin:20px 0 0;max-width:62ch}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;font:500 15px/1.2 var(--sans);text-decoration:none;border:1px solid var(--ink)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.primary:hover{color:var(--paper);opacity:.88}
+.btn.ghost{color:var(--ink);background:transparent}
+.btn.ghost:hover{background:var(--paper-deep)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:34px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat{padding:16px 14px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0;padding-left:0}
+.stat b{display:block;font:500 clamp(24px,6.5vw,34px)/1.1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:6px;font:400 12px/1.35 var(--mono);color:var(--muted)}
+.statnote{font:400 12px/1.5 var(--mono);color:var(--muted);margin:10px 0 0}
+
+/* contents */
+.toc{display:flex;flex-wrap:wrap;gap:8px 16px;margin:28px 0 0;padding:0;list-style:none;font:400 12px/1.3 var(--mono)}
+.toc a{color:var(--muted);text-decoration:none}
+.toc a:hover{color:var(--accent)}
+.toc span{color:var(--accent);margin-right:4px}
+
+/* cards */
+main{padding:28px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:28px 0;scroll-margin-top:16px}
+.card figure{margin:0;aspect-ratio:16/9;background:var(--paper);border-bottom:1px solid var(--line)}
+.card figure img{display:block;width:100%;height:100%;object-fit:cover}
+.card-body{padding:22px 22px 24px}
+.card h2{font:600 clamp(23px,5.6vw,29px)/1.18 var(--serif);letter-spacing:-.015em;color:var(--ink);margin:0 0 14px}
+.card h3{font:600 17px/1.3 var(--sans);color:var(--ink);margin:26px 0 8px}
+.card p{margin:0 0 14px}
+.card p:last-child{margin-bottom:0}
+.card strong{color:var(--ink);font-weight:600}
+.lesson{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:18px 0 0;color:var(--ink)}
+.lesson .mono{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+code{font:400 .88em var(--mono);background:var(--paper-deep);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.snip{margin:18px 0}
+.snip .where{font:400 12px/1.3 var(--mono);color:var(--muted);margin:0 0 6px}
+pre{margin:0;padding:14px 16px;background:var(--paper-deep);border:1px solid var(--line);border-radius:10px;overflow-x:auto;font:400 13px/1.55 var(--mono);color:var(--ink);tab-size:4}
+pre code{background:none;padding:0;font:inherit;font-size:inherit;color:inherit}
+.snip p.why{font-size:15px;color:var(--ink-soft);margin:8px 0 0}
+
+/* tables */
+.tablewrap{margin:18px 0 6px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font:500 11px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 12px 8px 0;border-bottom:1px solid var(--line)}
+td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{color:var(--ink);font-weight:500;min-width:150px}
+tr:last-child td{border-bottom:0}
+
+/* ordered steps */
+ol.steps{list-style:none;counter-reset:s;margin:16px 0;padding:0}
+ol.steps li{counter-increment:s;position:relative;padding:12px 0 12px 44px;border-top:1px solid var(--line)}
+ol.steps li:last-child{border-bottom:1px solid var(--line)}
+ol.steps li::before{content:"0" counter(s);position:absolute;left:0;top:12px;font:500 13px/1.7 var(--mono);color:var(--accent)}
+ol.steps b{color:var(--ink);font-weight:600}
+ul.plain{margin:0 0 14px;padding-left:20px}
+ul.plain li{margin:6px 0}
+
+/* sections outside cards */
+.plainsec{margin:44px 0 0}
+.plainsec h2{font:600 clamp(24px,6vw,32px)/1.15 var(--serif);letter-spacing:-.015em;color:var(--ink);margin:0 0 14px}
+.takeaways{list-style:none;counter-reset:t;margin:16px 0 0;padding:0}
+.takeaways li{counter-increment:t;position:relative;padding:14px 0 14px 44px;border-top:1px solid var(--line)}
+.takeaways li:last-child{border-bottom:1px solid var(--line)}
+.takeaways li::before{content:"0" counter(t);position:absolute;left:0;top:14px;font:500 13px/1.7 var(--mono);color:var(--accent)}
+.takeaways b{color:var(--ink);font-weight:600}
+
+footer{margin-top:56px;background:var(--paper-deep);border-top:1px solid var(--line);padding:26px 0 36px;font-size:14px;color:var(--muted)}
+footer .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px}
+footer a{color:var(--ink)}
+footer p{margin:0 0 6px}
+
+@media (max-width:480px){
+  .hero{padding-top:28px}
+  .hero-top img{width:68px;height:68px;border-radius:15px}
+  .card-body{padding:18px 16px 20px}
+  .stat{padding:14px 10px}
+  .lede{font-size:17px}
+  pre{font-size:12px;padding:12px}
+}
+@media print{body::before{display:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="masthead">
+    <a class="wordmark" href="/">FullSurfer</a>
+    <span class="issue">Field notes<br>15 Dec 2026</span>
+  </header>
+
+  <section class="hero" aria-labelledby="title">
+    <div class="hero-top">
+      <img src="/icon-256.png" width="84" height="84" alt="FullSurfer app icon: a cream card with a wave, between two rust side cards on navy">
+      <p class="kicker" style="margin:0">Open source, MIT</p>
+    </div>
+    <h1 id="title">How FullSurfer was built in one afternoon</h1>
+    <p class="lede">FullSurfer is a full-screen browser for the iPhone Duo, Apple's foldable. The page gets every pixel and the app's own controls hide behind two-finger gestures. One person and a few AI coding agents built it. This page explains what happened, in order, including the parts that went wrong.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/vishalquantana/fullsurfer">View the repo</a>
+      <a class="btn ghost" href="#try">Try it yourself</a>
+    </div>
+
+    <div class="stats" role="list">
+      <div class="stat" role="listitem"><b>5</b><span>Swift files</span></div>
+      <div class="stat" role="listitem"><b>1,087</b><span>lines of Swift</span></div>
+      <div class="stat" role="listitem"><b>5</b><span>commits</span></div>
+    </div>
+    <p class="statnote">Counted from the repo: <code>Sources/*.swift</code> and <code>git log</code>. The five commits run from 13:49 to 16:43 on 15 Dec 2026.</p>
+
+    <ul class="toc" aria-label="Sections">
+      <li><a href="#ask"><span>01</span>The ask</a></li>
+      <li><a href="#first-build"><span>02</span>First build</a></li>
+      <li><a href="#hurdles"><span>03</span>On the phone</a></li>
+      <li><a href="#review"><span>04</span>Second opinion</a></li>
+      <li><a href="#publish"><span>05</span>Going public</a></li>
+      <li><a href="#features"><span>06</span>Features</a></li>
+      <li><a href="#naming"><span>07</span>Name and icon</a></li>
+      <li><a href="#open"><span>08</span>Still open</a></li>
+    </ul>
+  </section>
+
+  <main>
+
+    <!-- 01 -->
+    <article class="card" id="ask">
+      <figure><img src="stories/ask.svg" loading="lazy" alt="How it works: the ask. A person with a new foldable imagines a browser with no bars, then sets a 30 minute target." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">01 / The ask</p>
+        <h2>A new foldable, a wish, and a 30-minute target</h2>
+        <p>The starting point was a new phone and an itch. The iPhone Duo has a large inner display, and every mainstream browser spends part of it on toolbars, address bars and indicators. The wish was a browser that hands the page every pixel.</p>
+        <p>The goal for the first build was deliberately small: <strong>something running in 30 minutes</strong>. Not finished, not polished, just something to hold in the hand. While the build ran, a second line of work ran alongside it: research on the device itself, and on what other foldable owners say they want from a browser. Those notes later decided which features got built.</p>
+        <p>A short deadline does real work here. It forces you to cut the idea down to the part that tests the wish. Here that was one web view, edge to edge.</p>
+      </div>
+    </article>
+
+    <!-- 02 -->
+    <article class="card" id="first-build">
+      <figure><img src="stories/first-build.svg" loading="lazy" alt="How it works: the first build. A short project file is turned into an app with four Swift files and one full-screen web view." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">02 / First build</p>
+        <h2>One small project file, four Swift files</h2>
+        <p>The app is a SwiftUI shell around a <code>WKWebView</code>, which is Apple's built-in web engine. To avoid hand-editing an Xcode project file, the project is generated from a short <code>project.yml</code> using <a href="https://github.com/yonaskolb/XcodeGen">XcodeGen</a>. The generated <code>.xcodeproj</code> is not committed; you rebuild it with one command.</p>
+        <div class="snip">
+          <p class="where">project.yml (first 12 lines)</p>
+<pre><code>name: FullSurfer
+options:
+  deploymentTarget:
+    iOS: "17.0"
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+targets:
+  FullSurfer:
+    type: application
+    platform: iOS
+    sources: [Sources]</code></pre>
+          <p class="why">Everything the project needs is text you can read and diff, which is also what makes it easy for an AI agent to edit.</p>
+        </div>
+        <p>The first build had four Swift files. A fifth, the curved tab view, arrived later the same day.</p>
+
+        <h3>The design decision that shaped everything</h3>
+        <p><strong>One-finger touches always belong to the page.</strong> If the browser steals a one-finger swipe or tap, websites behave strangely and the app feels broken. So the app's own commands live on <em>two-finger</em> gestures, and the system edges are left to iOS. Because a page can sometimes swallow gestures, there is also a small fallback dot in the bottom-right corner that always opens the command panel.</p>
+        <div class="snip">
+          <p class="where">Sources/BrowserModel.swift</p>
+<pre><code>// Reserve two-finger translation for commands. Keep WebKit's pinch enabled.
+wv.scrollView.panGestureRecognizer.maximumNumberOfTouches = 1</code></pre>
+          <p class="why">Two lines enforce the rule. The page's scroll view only ever listens to a single finger, which leaves two-finger movement free for the app.</p>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Gesture</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td>Two-finger tap, or swipe up</td><td>Open the command panel</td></tr>
+              <tr><td>Two-finger swipe left / right</td><td>Next / previous tab</td></tr>
+              <tr><td>Two-finger swipe down</td><td>Reload</td></tr>
+              <tr><td>Pinch in on a fully zoomed-out page</td><td>Open the curved tab view</td></tr>
+              <tr><td>One-finger swipe from a side edge</td><td>Back / forward</td></tr>
+              <tr><td>Tap the small dot, bottom-right</td><td>Open the command panel (fallback)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Swipes from the top and bottom edges are left alone on purpose: iOS uses them for Home, Control Center and Notification Center, and fighting the system is a fight you lose.</p>
+      </div>
+    </article>
+
+    <!-- 03 -->
+    <article class="card" id="hurdles">
+      <figure><img src="stories/hurdles.svg" loading="lazy" alt="How it works: getting it onto the phone. Turn on Developer Mode, match Xcode to the phone's iOS, and sign with a free personal team." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">03 / The hard part</p>
+        <h2>Getting it onto the phone took longer than writing it</h2>
+        <p>The code compiled quickly. Running it on real hardware did not, and none of the blockers were bugs. They were setup. In the order they appeared:</p>
+        <ol class="steps">
+          <li><b>Developer Mode was off.</b> The phone refuses to run your own apps until you switch it on in Settings, Privacy and Security. It restarts and asks you to confirm.</li>
+          <li><b>Xcode was a major version behind the phone.</b> The Mac had Xcode 26 and the phone ran iOS 27, so Xcode could not mount the developer disk image for the new device. An older SDK would also have been a trap: apps built with the iOS 26 SDK are reported to run as a centred box on the inner display. The fix was upgrading to Xcode 27.</li>
+          <li><b>The new Xcode had no account signed in.</b> A fresh install starts empty. Sign in under Settings, Accounts.</li>
+          <li><b>The device was stuck in "Processing".</b> The phone had been added by hand on the Apple developer website, where it sat waiting, so the company team could not sign for it yet.</li>
+          <li><b>The unblock: a free personal team.</b> Xcode registers the device with a personal team instantly. The cost is that builds expire after 7 days. Then the developer profile has to be trusted on the phone, under Settings, General, VPN and Device Management.</li>
+        </ol>
+        <p>A free personal team is a fine way to start. The README now says so, along with the warning that a device added by hand can sit in "Processing", so the next person hits fewer walls.</p>
+        <div class="lesson"><span class="mono">Lesson</span>Budget time for signing and tooling, and read the exact error text. Each message above named its own cause, and fixing them one at a time, in order, beat guessing.</div>
+      </div>
+    </article>
+
+    <!-- 04 -->
+    <article class="card" id="review">
+      <figure><img src="stories/review.svg" loading="lazy" alt="How it works: a second agent reviews the code. It finds four real problems and the fixes land before the app ran on a device." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">04 / A second opinion</p>
+        <h2>A different model reviewed it before it ever ran</h2>
+        <p>While the signing problems were being sorted out, a second AI agent, a different model in another terminal pane, was asked to review the code. The app had never run on a device at that point, so a reviewer could only read it. It still found real problems:</p>
+        <ul class="plain">
+          <li><strong>Swipes fired during a pinch.</strong> A pinch can look like a two-finger swipe if you only measure the centre point. The fix was a custom recognizer that needs both fingers to move together.</li>
+          <li><strong>Tab restore moved things around.</strong> Saved tabs now keep their positions, and background tabs load only when you visit them.</li>
+          <li><strong>Closed tabs left observers behind.</strong> Closing a tab now detaches them.</li>
+          <li><strong>The desktop/mobile toggle rebuilt tabs.</strong> It now reloads existing views, so history survives.</li>
+        </ul>
+        <div class="snip">
+          <p class="where">Sources/WebContainer.swift (inside <code>TwoFingerSwipe.touchesMoved</code>)</p>
+<pre><code>let a = moves[0], b = moves[1]
+guard hypot(a.x - b.x, a.y - b.y) < 22 else { state = .failed; return }
+let x = (a.x + b.x) / 2, y = (a.y + b.y) / 2
+guard max(abs(x), abs(y)) >= 48 else { return }
+if abs(x) > 1.5 * abs(y) {
+    direction = x < 0 ? .left : .right
+} else if abs(y) > 1.5 * abs(x) {
+    direction = y < 0 ? .up : .down
+} else {
+    state = .failed
+    return
+}
+state = .recognized</code></pre>
+          <p class="why">In a pinch the fingers move apart, so their displacement differs by more than 22 points and the gesture fails. In a swipe they travel together. Diagonal movement fails too, because it is ambiguous.</p>
+        </div>
+        <p>The reviewer was kept away from the device and from <code>git push</code>. Publishing stayed with the person. Its checks were a build and some isolated tests; it did not claim to have tested on hardware, and its notes list what still needs verifying on the phone.</p>
+        <div class="lesson"><span class="mono">Lesson</span>Get an independent review, ideally from a different model than the one that wrote the code, and limit what the reviewer is allowed to touch.</div>
+      </div>
+    </article>
+
+    <!-- 05 -->
+    <article class="card" id="publish">
+      <figure><img src="stories/publish.svg" loading="lazy" alt="How it works: publishing openly. Personal values move into an ignored file, staged files are scanned, and the repo ships with an MIT licence and an honest README." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">05 / Going public</p>
+        <h2>Publishing without leaking your own details</h2>
+        <p>A working project is full of personal values: the signing team, the bundle ID, the page the app opens on. Before the first push, those moved out of tracked files into a gitignored <code>Local.xcconfig</code>, with public placeholder defaults left in <code>Config.xcconfig</code>. The build reads the defaults, then the local file overrides them.</p>
+        <div class="snip">
+          <p class="where">Config.xcconfig (comments trimmed)</p>
+<pre><code>DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = com.example.fullsurfer
+HOME_HOST = www.google.com
+
+#include? "Local.xcconfig"</code></pre>
+          <p class="why">The <code>#include?</code> with a question mark means "include it if it exists". Clean clones still build the defaults, and your own file wins when present.</p>
+        </div>
+        <p>Then the staged files were scanned for anything that should not be public before pushing. The repository got an MIT licence, and a README that says plainly what has and has not been tested, rather than implying more than is true.</p>
+        <div class="lesson"><span class="mono">Lesson</span>Decide where private values live before you have any. Moving them out later means rewriting history, or hoping nobody looks at it.</div>
+      </div>
+    </article>
+
+    <!-- 06 -->
+    <article class="card" id="features">
+      <figure><img src="stories/features.svg" loading="lazy" alt="How it works: features added the same day. A curved tab wall, side taps that send arrow keys, and a short ad blocklist." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">06 / Features</p>
+        <h2>Once it ran on hardware, features came fast</h2>
+        <p>With the browser working on the phone, the rest of the afternoon went on features. The choices came from the research into what foldable owners say they want, not from guessing.</p>
+
+        <h3>A curved 3D tab view</h3>
+        <p>Open it by pinching in on a page that is already fully zoomed out. Tabs are page snapshots (taken with WebKit's <code>takeSnapshot</code>) laid in a horizontal scroll. A SwiftUI <code>visualEffect</code> tilts each card by how far it is from the centre, which makes the row look curved.</p>
+        <div class="snip">
+          <p class="where">Sources/TabOverview.swift</p>
+<pre><code>.visualEffect { content, proxy in
+    let frame = proxy.frame(in: .scrollView(axis: .horizontal))
+    let half = (proxy.bounds(of: .scrollView(axis: .horizontal))?.width ?? 1) / 2
+    let t = max(-1.6, min(1.6, (frame.midX - half) / max(half, 1)))
+    return content
+        .scaleEffect(1 + abs(t) * 0.14)
+        .rotation3DEffect(.degrees(-t * 46), axis: (x: 0, y: 1, z: 0),
+                          perspective: 0.75)
+}</code></pre>
+          <p class="why"><code>t</code> is the card's distance from the middle, from -1.6 to 1.6. Rotation and scale are both just functions of it.</p>
+        </div>
+
+        <h3>Auto desktop sites</h3>
+        <p>When the page area is 600 points wide or more, the browser asks for the desktop version of sites, which is what the Duo's inner display deserves. On narrower screens it asks for mobile. You can force either from the command panel.</p>
+<div class="snip"><p class="where">Sources/BrowserModel.swift</p>
+<pre><code>return width &gt;= 600 ? .desktop : .mobile</code></pre></div>
+
+        <h3>Side taps as arrow keys</h3>
+        <p>For presenting slides: a tap in the outer fifth of the page, on nothing interactive, becomes a Left or Right arrow key press. WebKit lets the app inject a small script into every page to do that. It is off by default.</p>
+        <div class="snip">
+          <p class="where">Sources/BrowserModel.swift (injected script)</p>
+<pre><code>window.addEventListener('click', function (e) {
+  if (!window.__tapKeys || e.defaultPrevented || !e.isTrusted) return;
+  var el = e.target;
+  if (!(el instanceof Element) || el.closest(interactive)) return;
+  if (getComputedStyle(el).cursor === 'pointer') return;
+  if (window.getSelection &amp;&amp; String(window.getSelection())) return;
+  var w = window.innerWidth, x = e.clientX;
+  if (x &lt; w * 0.2) send('ArrowLeft', 37);
+  else if (x &gt; w * 0.8) send('ArrowRight', 39);
+}, false);</code></pre>
+          <p class="why">Most of this is a list of reasons to do nothing: the page already handled the tap, it was a link or button, it looks clickable, or the user is selecting text.</p>
+        </div>
+
+        <h3>A short ad and tracker blocklist, and find in page</h3>
+        <p>Blocking uses <code>WKContentRuleList</code>, Apple's declarative format: you hand it patterns and WebKit blocks matching requests itself, without your code seeing each one. The rules apply to third-party requests only, so visiting one of those sites directly still works. Find in page uses the system's built-in find bar.</p>
+      </div>
+    </article>
+
+    <!-- 07 -->
+    <article class="card" id="naming">
+      <figure><img src="stories/naming.svg" loading="lazy" alt="How it works: naming and the icon. A name tied to one product is replaced after checking GitHub and the App Store, and a short script draws the icon." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">07 / Name and icon</p>
+        <h2>The name, and an icon that is code</h2>
+        <p>The working name tied the app to one product, which is fine for a prototype and wrong for something you want others to use. Several candidate names were tried, each checked against GitHub and the App Store before settling on <strong>FullSurfer</strong>. Checking early is cheap. Renaming after people have cloned the repo is not.</p>
+        <p>The icon is not a design file. It is drawn by a roughly 70-line CoreGraphics script (68 lines, to be exact), so it can be regenerated any time: a navy field, two angled rust side cards echoing the curved tab view, and a cream card with a wave in the middle.</p>
+        <div class="snip">
+          <p class="where">Tools/make-icon.swift (side cards)</p>
+<pre><code>for mirror in [false, true] {
+    side(mirror: mirror, inner: 300, outer: 120,
+         innerH: 330, outerH: 520, color: rgb(0xC25C33))
+}</code></pre>
+          <p class="why">One function draws a side card; calling it twice, mirrored, gives the symmetrical pair.</p>
+        </div>
+        <p>The finished icon is the one at the top of this page.</p>
+      </div>
+    </article>
+
+    <!-- 08 -->
+    <article class="card" id="open">
+      <figure><img src="stories/open.svg" loading="lazy" alt="How it works: what is still open. Light testing on one device, side taps that may double-advance slides, and distribution still in progress." onerror="this.parentNode.remove()"></figure>
+      <div class="card-body">
+        <p class="kicker">08 / Still open</p>
+        <h2>What is not done yet</h2>
+        <p>An afternoon gets you a working first version, not a finished product. Here is the honest list:</p>
+        <ul class="plain">
+          <li><strong>Testing is light.</strong> It has had hands-on use on one device, an iPhone Duo running iOS 27.2. Expect rough edges.</li>
+          <li><strong>The ad blocklist is small.</strong> It covers the largest ad and tracking networks. It is a starting point, not a full blocker.</li>
+          <li><strong>Distribution is in progress.</strong> TestFlight and App Store release are being worked on. For now you build it yourself.</li>
+          <li><strong>Side taps may double-advance some decks.</strong> If a slide deck already moves forward when you click, the injected arrow key may move it a second time. The feature is off by default.</li>
+        </ul>
+        <p>Issues and pull requests are welcome on the <a href="https://github.com/vishalquantana/fullsurfer">repo</a>.</p>
+      </div>
+    </article>
+
+  </main>
+
+  <section class="plainsec" id="try" aria-labelledby="try-h">
+    <p class="kicker">Hands on</p>
+    <h2 id="try-h">Try it yourself</h2>
+    <p>You need a Mac with Xcode 27 or later, XcodeGen (<code>brew install xcodegen</code>) and an Apple Developer account. A free one works.</p>
+<pre><code>git clone https://github.com/vishalquantana/fullsurfer
+cd fullsurfer
+
+# Local.xcconfig is gitignored. Use your own values:
+cat &gt; Local.xcconfig &lt;&lt;'EOF'
+DEVELOPMENT_TEAM = YOURTEAMID
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.fullsurfer
+HOME_HOST = example.com
+EOF
+
+xcodegen generate
+open FullSurfer.xcodeproj</code></pre>
+    <p style="margin-top:14px">Then turn on <strong>Developer Mode</strong> on the phone, connect it, choose it as the run destination and press Run. With a free account, trust your developer profile on the phone afterwards. The full steps are in the <a href="https://github.com/vishalquantana/fullsurfer#build-and-install">README</a>.</p>
+  </section>
+
+  <section class="plainsec" aria-labelledby="take-h">
+    <p class="kicker">To take with you</p>
+    <h2 id="take-h">Six takeaways</h2>
+    <ol class="takeaways">
+      <li><b>Set a small, testable goal.</b> "Something running in 30 minutes" kept the first build to the one idea worth testing.</li>
+      <li><b>Write down the rule that shapes everything.</b> "One finger belongs to the page" decided the gestures, the fallback dot and the recognizer code.</li>
+      <li><b>Budget for signing and tooling, and read error text.</b> The hardest hour was not in the code. Each blocker named its own cause.</li>
+      <li><b>Get an independent review.</b> A second model found real bugs before the first run. Keep it away from the device and from <code>git push</code>.</li>
+      <li><b>Separate private values from public code before you publish.</b> Defaults in one file, your own values in an ignored one.</li>
+      <li><b>Say what you have and have not tested.</b> A README that is honest earns more trust than one that sounds finished.</li>
+    </ol>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <p><a href="https://github.com/vishalquantana/fullsurfer">github.com/vishalquantana/fullsurfer</a></p>
+        <p>Open source under the MIT licence. Copyright 2026 Quantana.</p>
+      </div>
+      <div>
+        <p class="mono" style="font-size:12px">fullsurfer.quantana.app</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

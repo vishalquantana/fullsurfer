@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-labelledby="t d">
+<title id="t">Features added the same day</title>
+<desc id="d">1. Pinching in opens a curved wall of tab snapshots. 2. A tap near the side of a slide sends an arrow key. 3. A short blocklist hides ads and trackers.</desc>
+<style>
+  .bg{fill:#F3EFE6}.ln{fill:none;stroke:#15213B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .fl{fill:#15213B}.paper{fill:#fff;stroke:#15213B;stroke-width:2}.gr{fill:#A8432D}.gd{fill:#E9E3D6}.scr{fill:#F3EFE6}
+  .lo{}
+  .rl{fill:none;stroke:#A8432D;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .tx{font:600 11px 'IBM Plex Sans',system-ui,sans-serif;fill:#15213B}.sm{font:500 9px 'IBM Plex Sans',system-ui,sans-serif;fill:#2A3654}
+  .mc{font:500 9px 'IBM Plex Mono',Menlo,monospace;fill:#15213B}
+  .mono{font:600 12px 'IBM Plex Mono',Menlo,monospace;fill:#F3EFE6}.cap{font:600 12px 'IBM Plex Sans',system-ui,sans-serif;fill:#15213B}
+  .n{font:600 10px 'IBM Plex Mono',Menlo,monospace;fill:#F3EFE6}
+  .s{opacity:0;animation:show 12s infinite}.s2{animation-delay:4s}.s3{animation-delay:8s}
+  @keyframes show{0%{opacity:0}3%{opacity:1}31%{opacity:1}34%{opacity:0}100%{opacity:0}}
+  .pulse{animation:pulse 1s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+  @keyframes pulse{50%{transform:scale(1.12)}}
+  .walk{animation:walk 4s ease-in-out infinite;animation-delay:8s}
+  @keyframes walk{0%{transform:translateX(0)}60%,100%{transform:translateX(70px)}}
+  .in{animation:inx 4s ease-out infinite}
+  @keyframes inx{0%{transform:translateX(var(--d,-40px))}40%,100%{transform:translateX(0)}}
+  .grow{animation:grow 4s ease-out infinite;transform-origin:left center;transform-box:fill-box}
+  @keyframes grow{0%{transform:scaleX(0)}60%,100%{transform:scaleX(1)}}
+  @media (prefers-color-scheme:dark){.bg{fill:#172036}.ln{stroke:#EDE8DD}.fl{fill:#0B111E;stroke:#9AA3B5;stroke-width:1}.paper{fill:#EDE8DD;stroke:#EDE8DD}.cap{fill:#EDE8DD}.n{fill:#EDE8DD}.rl{stroke:#D0694F}.gr{fill:#D0694F}.lo{fill:#EDE8DD}}
+  @media (prefers-reduced-motion:reduce){.s{animation:none;opacity:0}.s3{opacity:1}.pulse,.walk,.in,.grow{animation:none}}
+</style>
+<rect class="bg" width="320" height="180" rx="12"/>
+<g class="s s1">
+<polygon points="46,32 112,56 112,106 46,130" class="paper"/><polygon points="274,32 208,56 208,106 274,130" class="paper"/><rect x="122" y="42" width="76" height="80" rx="8" class="paper"/><rect x="122" y="42" width="76" height="80" rx="8" class="rl" style="stroke-width:2"/><rect x="132" y="58" width="56" height="3" rx="1.5" class="gd"/><rect x="132" y="68" width="40" height="3" rx="1.5" class="gd"/><rect x="132" y="78" width="48" height="3" rx="1.5" class="gd"/><g class="pulse"><circle cx="160" cy="138" r="3.5" class="gr"/></g><path d="M140 138h-10M180 138h10" class="rl"/><text x="160" y="22" text-anchor="middle" class="sm lo">pinch in at minimum zoom</text>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">1</text><text x="38" y="168" class="cap">Pinch in for a curved tab wall</text>
+</g>
+<g class="s s2">
+<rect x="50" y="20" width="220" height="106" rx="8" class="fl"/><rect x="55" y="25" width="210" height="96" rx="3" class="scr"/><text x="150" y="62" text-anchor="middle" class="tx">Slide 2</text><rect x="100" y="74" width="100" height="3" rx="1.5" class="gd"/><rect x="100" y="84" width="70" height="3" rx="1.5" class="gd"/><rect x="226" y="25" width="39" height="96" fill="#A8432D" opacity=".12"/><g class="pulse"><circle cx="246" cy="74" r="6" class="gr"/></g><rect x="96" y="130" width="128" height="16" rx="4" class="paper"/><text x="160" y="141.5" text-anchor="middle" class="mc">tap sends ArrowRight</text>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">2</text><text x="38" y="168" class="cap">Side taps flip your slides</text>
+</g>
+<g class="s s3">
+<rect x="50" y="22" width="220" height="112" rx="8" class="fl"/><rect x="55" y="27" width="210" height="102" rx="3" class="scr"/><rect x="62" y="34" width="120" height="8" rx="2" class="fl"/><rect x="62" y="52" width="110" height="3" rx="1.5" class="gd"/><rect x="62" y="63" width="90" height="3" rx="1.5" class="gd"/><rect x="62" y="74" width="100" height="3" rx="1.5" class="gd"/><rect x="200" y="36" width="58" height="42" rx="4" class="paper"/><text x="229" y="73" text-anchor="middle" class="sm">Ad</text><g class="pulse"><path d="M219 42l20 20M239 42l-20 20" class="rl"/></g><rect x="200" y="86" width="58" height="36" rx="4" class="paper"/><text x="229" y="117" text-anchor="middle" class="sm">Tracker</text><path d="M219 91l20 18M239 91l-20 18" class="rl" opacity=".7"/>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">3</text><text x="38" y="168" class="cap">A short blocklist hides the ads</text>
+</g>
+</svg>

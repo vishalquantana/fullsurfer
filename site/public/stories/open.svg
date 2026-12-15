@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-labelledby="t d">
+<title id="t">What is still open</title>
+<desc id="d">1. Only one device has run the app, with light use. 2. A click and a side tap may both advance a slide. 3. TestFlight distribution is still in progress.</desc>
+<style>
+  .bg{fill:#F3EFE6}.ln{fill:none;stroke:#15213B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .fl{fill:#15213B}.paper{fill:#fff;stroke:#15213B;stroke-width:2}.gr{fill:#A8432D}.gd{fill:#E9E3D6}.scr{fill:#F3EFE6}
+  .lo{}
+  .rl{fill:none;stroke:#A8432D;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .tx{font:600 11px 'IBM Plex Sans',system-ui,sans-serif;fill:#15213B}.sm{font:500 9px 'IBM Plex Sans',system-ui,sans-serif;fill:#2A3654}
+  .mc{font:500 9px 'IBM Plex Mono',Menlo,monospace;fill:#15213B}
+  .mono{font:600 12px 'IBM Plex Mono',Menlo,monospace;fill:#F3EFE6}.cap{font:600 12px 'IBM Plex Sans',system-ui,sans-serif;fill:#15213B}
+  .n{font:600 10px 'IBM Plex Mono',Menlo,monospace;fill:#F3EFE6}
+  .s{opacity:0;animation:show 12s infinite}.s2{animation-delay:4s}.s3{animation-delay:8s}
+  @keyframes show{0%{opacity:0}3%{opacity:1}31%{opacity:1}34%{opacity:0}100%{opacity:0}}
+  .pulse{animation:pulse 1s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+  @keyframes pulse{50%{transform:scale(1.12)}}
+  .walk{animation:walk 4s ease-in-out infinite;animation-delay:8s}
+  @keyframes walk{0%{transform:translateX(0)}60%,100%{transform:translateX(70px)}}
+  .in{animation:inx 4s ease-out infinite}
+  @keyframes inx{0%{transform:translateX(var(--d,-40px))}40%,100%{transform:translateX(0)}}
+  .grow{animation:grow 4s ease-out infinite;transform-origin:left center;transform-box:fill-box}
+  @keyframes grow{0%{transform:scaleX(0)}60%,100%{transform:scaleX(1)}}
+  @media (prefers-color-scheme:dark){.bg{fill:#172036}.ln{stroke:#EDE8DD}.fl{fill:#0B111E;stroke:#9AA3B5;stroke-width:1}.paper{fill:#EDE8DD;stroke:#EDE8DD}.cap{fill:#EDE8DD}.n{fill:#EDE8DD}.rl{stroke:#D0694F}.gr{fill:#D0694F}.lo{fill:#EDE8DD}}
+  @media (prefers-reduced-motion:reduce){.s{animation:none;opacity:0}.s3{opacity:1}.pulse,.walk,.in,.grow{animation:none}}
+</style>
+<rect class="bg" width="320" height="180" rx="12"/>
+<g class="s s1">
+<g class="pulse"><rect x="130" y="20" width="60" height="100" rx="7" class="fl"/><rect x="134" y="25" width="52" height="90" rx="3" class="scr"/><path d="M150 66l4 4 8-9" class="rl"/></g><rect x="40" y="46" width="52" height="64" rx="7" class="ln" stroke-dasharray="4 5" opacity=".6"/><rect x="228" y="46" width="52" height="64" rx="7" class="ln" stroke-dasharray="4 5" opacity=".6"/><text x="66" y="82" text-anchor="middle" class="sm lo">untested</text><text x="254" y="82" text-anchor="middle" class="sm lo">untested</text><text x="160" y="142" text-anchor="middle" class="sm lo">one device, light use</text>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">1</text><text x="38" y="168" class="cap">Light testing, on one device</text>
+</g>
+<g class="s s2">
+<rect x="26" y="40" width="64" height="46" rx="5" class="paper"/><text x="58" y="68" text-anchor="middle" class="tx">1</text><rect x="128" y="40" width="64" height="46" rx="5" class="paper"/><text x="160" y="68" text-anchor="middle" class="tx">2</text><rect x="230" y="40" width="64" height="46" rx="5" class="paper" style="stroke:#A8432D"/><text x="262" y="68" text-anchor="middle" class="tx">3</text><path d="M60 36q100-34 200 0" class="rl" stroke-dasharray="4 4"/><g class="pulse"><circle cx="260" cy="30" r="3.5" class="gr"/></g><text x="160" y="112" text-anchor="middle" class="sm lo">click advances, side tap advances too</text>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">2</text><text x="38" y="168" class="cap">Side taps may skip a slide</text>
+</g>
+<g class="s s3">
+<text x="160" y="62" text-anchor="middle" class="tx lo">TestFlight and App Store</text><rect x="40" y="78" width="240" height="16" rx="5" class="paper"/><rect x="43" y="81" width="150" height="10" rx="3" class="gr grow"/><text x="160" y="120" text-anchor="middle" class="sm lo">in progress</text>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">3</text><text x="38" y="168" class="cap">TestFlight is still in progress</text>
+</g>
+</svg>

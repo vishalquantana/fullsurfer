@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-labelledby="t d">
+<title id="t">First build: one small project file</title>
+<desc id="d">1. A short project.yml describes the app. 2. XcodeGen turns it into an Xcode project with four Swift files. 3. A single web view fills the foldable's screen, with one small dot as a fallback.</desc>
+<style>
+  .bg{fill:#F3EFE6}.ln{fill:none;stroke:#15213B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .fl{fill:#15213B}.paper{fill:#fff;stroke:#15213B;stroke-width:2}.gr{fill:#A8432D}.gd{fill:#E9E3D6}.scr{fill:#F3EFE6}
+  .lo{}
+  .rl{fill:none;stroke:#A8432D;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .tx{font:600 11px 'IBM Plex Sans',system-ui,sans-serif;fill:#15213B}.sm{font:500 9px 'IBM Plex Sans',system-ui,sans-serif;fill:#2A3654}
+  .mc{font:500 9px 'IBM Plex Mono',Menlo,monospace;fill:#15213B}
+  .mono{font:600 12px 'IBM Plex Mono',Menlo,monospace;fill:#F3EFE6}.cap{font:600 12px 'IBM Plex Sans',system-ui,sans-serif;fill:#15213B}
+  .n{font:600 10px 'IBM Plex Mono',Menlo,monospace;fill:#F3EFE6}
+  .s{opacity:0;animation:show 12s infinite}.s2{animation-delay:4s}.s3{animation-delay:8s}
+  @keyframes show{0%{opacity:0}3%{opacity:1}31%{opacity:1}34%{opacity:0}100%{opacity:0}}
+  .pulse{animation:pulse 1s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+  @keyframes pulse{50%{transform:scale(1.12)}}
+  .walk{animation:walk 4s ease-in-out infinite;animation-delay:8s}
+  @keyframes walk{0%{transform:translateX(0)}60%,100%{transform:translateX(70px)}}
+  .in{animation:inx 4s ease-out infinite}
+  @keyframes inx{0%{transform:translateX(var(--d,-40px))}40%,100%{transform:translateX(0)}}
+  .grow{animation:grow 4s ease-out infinite;transform-origin:left center;transform-box:fill-box}
+  @keyframes grow{0%{transform:scaleX(0)}60%,100%{transform:scaleX(1)}}
+  @media (prefers-color-scheme:dark){.bg{fill:#172036}.ln{stroke:#EDE8DD}.fl{fill:#0B111E;stroke:#9AA3B5;stroke-width:1}.paper{fill:#EDE8DD;stroke:#EDE8DD}.cap{fill:#EDE8DD}.n{fill:#EDE8DD}.rl{stroke:#D0694F}.gr{fill:#D0694F}.lo{fill:#EDE8DD}}
+  @media (prefers-reduced-motion:reduce){.s{animation:none;opacity:0}.s3{opacity:1}.pulse,.walk,.in,.grow{animation:none}}
+</style>
+<rect class="bg" width="320" height="180" rx="12"/>
+<g class="s s1">
+<rect x="60" y="20" width="200" height="116" rx="6" class="paper"/><path d="M60 34V26a6 6 0 0 1 6-6H254a6 6 0 0 1 6 6v8z" class="fl" transform="translate(0 0)"/><circle cx="69" cy="27" r="2.5" class="gr"/><circle cx="78" cy="27" r="2.5" class="gd"/><text x="90" y="30" class="sm" style="fill:#E9E3D6">project.yml</text><text x="72" y="50" class="mc">name: FullSurfer</text><text x="72" y="63" class="mc">targets:</text><text x="72" y="76" class="mc">&#160;&#160;FullSurfer:</text><text x="72" y="89" class="mc">&#160;&#160;&#160;&#160;type: application</text><text x="72" y="102" class="mc">&#160;&#160;&#160;&#160;sources: [Sources]</text><rect x="72" y="110" width="6" height="10" class="gr pulse"/>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">1</text><text x="38" y="168" class="cap">Describe the app in project.yml</text>
+</g>
+<g class="s s2">
+<rect x="26" y="46" width="62" height="72" rx="4" class="paper"/><text x="57" y="86" text-anchor="middle" class="mc">.yml</text><path d="M94 82h42" class="ln"/><path d="M130 76l8 6-8 6" class="ln"/><text x="115" y="72" text-anchor="middle" class="sm lo">xcodegen</text><g class="in" style="--d:-30px"><rect x="150" y="30" width="76" height="30" rx="4" class="paper"/><text x="188" y="49" text-anchor="middle" class="mc">App.swift</text><rect x="234" y="30" width="76" height="30" rx="4" class="paper"/><text x="272" y="49" text-anchor="middle" class="mc">Model.swift</text><rect x="150" y="70" width="76" height="30" rx="4" class="paper"/><text x="188" y="89" text-anchor="middle" class="mc">Web.swift</text><rect x="234" y="70" width="76" height="30" rx="4" class="paper"/><text x="272" y="89" text-anchor="middle" class="mc">Panel.swift</text></g><text x="230" y="124" text-anchor="middle" class="sm lo">four files to start</text>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">2</text><text x="38" y="168" class="cap">XcodeGen makes the project</text>
+</g>
+<g class="s s3">
+<rect x="50" y="22" width="220" height="112" rx="8" class="fl"/><rect x="55" y="27" width="210" height="102" rx="3" class="scr"/><rect x="68" y="44" width="120" height="3" rx="1.5" class="gd"/><rect x="68" y="56" width="170" height="3" rx="1.5" class="gd"/><rect x="68" y="68" width="90" height="3" rx="1.5" class="gd"/><rect x="68" y="80" width="150" height="3" rx="1.5" class="gd"/><rect x="68" y="92" width="110" height="3" rx="1.5" class="gd"/><g class="pulse"><circle cx="252" cy="118" r="5" class="gr"/></g><text x="160" y="146" text-anchor="middle" class="sm lo">one web view, edge to edge</text>
+<circle cx="22" cy="164" r="9" class="fl"/><text x="22" y="167.5" text-anchor="middle" class="n">3</text><text x="38" y="168" class="cap">One web view fills the screen</text>
+</g>
+</svg>
