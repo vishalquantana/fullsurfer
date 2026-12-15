@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct DuoBrowserApp: App {
+struct FullSurferApp: App {
     @StateObject private var model = BrowserModel()
 
     var body: some Scene {
@@ -23,7 +23,7 @@ struct BrowserScreen: View {
 
             WebContainer(model: model)
                 .ignoresSafeArea(.container)
-                .allowsHitTesting(!model.panelOpen)
+                .allowsHitTesting(!model.panelOpen && !model.overviewOpen)
 
             // Thin load progress line along the very top edge.
             if model.isLoading {
@@ -48,6 +48,9 @@ struct BrowserScreen: View {
 
                 CommandPanel()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if model.overviewOpen {
+                TabOverview()
+                    .transition(.opacity.combined(with: .scale(scale: 1.08)))
             } else {
                 // Fallback handle: always works even if a page eats the gestures.
                 HStack {
@@ -78,6 +81,7 @@ struct BrowserScreen: View {
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.86), value: model.panelOpen)
+        .animation(.spring(response: 0.35, dampingFraction: 0.88), value: model.overviewOpen)
         .animation(.easeOut(duration: 0.2), value: model.toast)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)

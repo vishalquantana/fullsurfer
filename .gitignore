@@ -3,8 +3,10 @@
 
 # Build output and the generated project (run `xcodegen generate`).
 /build/
-/DuoBrowser.xcodeproj/
+/FullSurfer.xcodeproj/
 .DS_Store
 
 # Personal signing team, bundle ID and home page.
 /Local.xcconfig
+/build-personal/
+/CODEX-REVIEW.md

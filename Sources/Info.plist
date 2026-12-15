@@ -10,7 +10,7 @@
 		<key>UISceneConfigurations</key>
 		<dict/>
 	</dict>
-	<key>DuoHomeHost</key>
-	<string>$(DUO_HOME_HOST)</string>
+	<key>HomeHost</key>
+	<string>$(HOME_HOST)</string>
 </dict>
 </plist>

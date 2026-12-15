@@ -40,10 +40,11 @@ struct CommandPanel: View {
 
             addressBar
             controls
+            tools
             favourites
             tabStrip
 
-            Text("2-finger tap: this panel  ·  2-finger swipe ←/→: tabs  ·  ↓: reload  ·  edge swipe: back/forward")
+            Text("2-finger tap: this panel  ·  2-finger swipe ←/→: tabs  ·  ↓: reload  ·  pinch in: all tabs  ·  edge swipe: back/forward")
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.45))
                 .multilineTextAlignment(.center)
@@ -78,14 +79,33 @@ struct CommandPanel: View {
             control("chevron.left", enabled: wv?.canGoBack ?? false) { wv?.goBack(); model.closePanel() }
             control("chevron.right", enabled: wv?.canGoForward ?? false) { wv?.goForward(); model.closePanel() }
             control("arrow.clockwise") { model.reload(); model.closePanel() }
-            control(model.desktopMode ? "desktopcomputer" : "iphone") { model.toggleDesktop() }
-            control("square.and.arrow.up") { share() }
             control("plus") {
                 model.newTab()
                 editingNewTab = model.currentTab?.id
                 address = ""
                 addressFocused = true
             }
+            control("square.on.square") { model.openOverview() }
+        }
+    }
+
+    private var tools: some View {
+        HStack(spacing: 0) {
+            control(siteModeSymbol) { model.cycleSiteMode() }
+            control(model.blockAds ? "shield.lefthalf.filled" : "shield.slash") { model.toggleAds() }
+            control(model.tapKeys ? "arrow.left.and.right.square.fill" : "arrow.left.and.right.square") {
+                model.toggleTapKeys()
+            }
+            control("doc.text.magnifyingglass") { model.find() }
+            control("square.and.arrow.up") { share() }
+        }
+    }
+
+    private var siteModeSymbol: String {
+        switch model.siteMode {
+        case .auto: return "a.circle"
+        case .desktop: return "desktopcomputer"
+        case .mobile: return "iphone"
         }
     }
 

@@ -44,6 +44,29 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
         swipe.delaysTouchesEnded = false
         swipe.delegate = self
         view.addGestureRecognizer(swipe)
+
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
+        pinch.delegate = self
+        view.addGestureRecognizer(pinch)
+        overviewPinch = pinch
+    }
+
+    private weak var overviewPinch: UIPinchGestureRecognizer?
+    private var pinchArmed = false
+
+    // Pinching in on a page that is already fully zoomed out opens the tab overview.
+    @objc private func pinched(_ g: UIPinchGestureRecognizer) {
+        switch g.state {
+        case .began:
+            let scroll = model.currentTab?.webView.scrollView
+            pinchArmed = scroll.map { $0.zoomScale <= $0.minimumZoomScale * 1.01 } ?? true
+        case .changed where pinchArmed && g.scale < 0.72:
+            pinchArmed = false
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            model.openOverview()
+        default:
+            break
+        }
     }
 
     func show(_ webView: WKWebView?) {
@@ -86,6 +109,8 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
 
     func gestureRecognizer(_ g: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        // The overview pinch only watches; it never takes zoom away from the page.
+        if g === overviewPinch || other === overviewPinch { return true }
         if other is UIPinchGestureRecognizer || other is UIScreenEdgePanGestureRecognizer { return false }
         if let tap = other as? UITapGestureRecognizer, tap.numberOfTouchesRequired == 2 { return false }
         return other.view !== view

@@ -5,9 +5,9 @@
 DEVELOPMENT_TEAM =
 
 // Must be unique to you if you sign with a personal team.
-PRODUCT_BUNDLE_IDENTIFIER = com.example.duobrowser
+PRODUCT_BUNDLE_IDENTIFIER = com.example.fullsurfer
 
 // Host the app opens on first launch and for new tabs (https is assumed).
-DUO_HOME_HOST = www.google.com
+HOME_HOST = www.google.com
 
 #include? "Local.xcconfig"
