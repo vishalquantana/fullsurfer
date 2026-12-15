@@ -10,6 +10,8 @@
 		<key>UISceneConfigurations</key>
 		<dict/>
 	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>HomeHost</key>
 	<string>$(HOME_HOST)</string>
 </dict>
