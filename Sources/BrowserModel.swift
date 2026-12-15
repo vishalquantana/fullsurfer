@@ -8,10 +8,17 @@ struct Favourite: Identifiable, Hashable {
     let url: String
 }
 
+@MainActor
 final class Tab: Identifiable {
     let id = UUID()
     let webView: WKWebView
     var observers: [NSKeyValueObservation] = []
+
+    var deferredURL: URL?
+    var pendingURL: URL?
+    var needsReload = false
+
+    var url: URL? { deferredURL ?? pendingURL ?? webView.url }
 
     init(webView: WKWebView) {
         self.webView = webView
@@ -19,19 +26,24 @@ final class Tab: Identifiable {
 
     var title: String {
         if let t = webView.title, !t.isEmpty { return t }
-        return webView.url?.host ?? "New tab"
+        return url?.host ?? "New tab"
     }
 }
 
+@MainActor
 final class BrowserModel: NSObject, ObservableObject {
     // Set per build via DUO_HOME_HOST in Config.xcconfig / Local.xcconfig.
-    static let home: String = {
+    static let home: URL = {
         let host = Bundle.main.object(forInfoDictionaryKey: "DuoHomeHost") as? String ?? ""
-        return "https://" + (host.isEmpty ? "www.google.com" : host)
+        if !host.isEmpty, !host.contains("$("),
+           let url = URL(string: "https://" + host), url.host?.isEmpty == false {
+            return url
+        }
+        return URL(string: "https://www.google.com")!
     }()
 
     let favourites: [Favourite] = [
-        Favourite(title: "Home", symbol: "house", url: BrowserModel.home),
+        Favourite(title: "Home", symbol: "house", url: BrowserModel.home.absoluteString),
         Favourite(title: "Search", symbol: "magnifyingglass", url: "https://www.google.com"),
         Favourite(title: "Wikipedia", symbol: "book", url: "https://en.wikipedia.org"),
         Favourite(title: "GitHub", symbol: "chevron.left.forwardslash.chevron.right", url: "https://github.com"),
@@ -44,21 +56,30 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var progress: Double = 0
     @Published var toast: String?
     @Published var desktopMode: Bool = UserDefaults.standard.bool(forKey: "desktopMode")
-    // Bumped whenever tab titles/urls change so the panel redraws.
-    @Published var revision = 0
 
     private var toastWork: DispatchWorkItem?
 
     override init() {
         super.init()
         let saved = UserDefaults.standard.stringArray(forKey: "tabs") ?? []
-        let urls = saved.compactMap(URL.init(string:))
-        if urls.isEmpty {
-            addTab(URL(string: BrowserModel.home)!)
-        } else {
-            urls.forEach { addTab($0, select: false) }
-            current = min(UserDefaults.standard.integer(forKey: "current"), tabs.count - 1)
+        let selected = UserDefaults.standard.integer(forKey: "current")
+        // Keep one slot per saved tab, including blank popups and invalid URLs.
+        for value in saved {
+            let tab = register(makeWebView())
+            tab.deferredURL = Self.pageURL(value) ?? Self.home
         }
+        if tabs.isEmpty {
+            newTab()
+        } else {
+            activate(min(max(0, selected), tabs.count - 1))
+        }
+    }
+
+    private static func pageURL(_ value: String) -> URL? {
+        guard let url = URL(string: value),
+              let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
+              url.host?.isEmpty == false else { return nil }
+        return url
     }
 
     var currentTab: Tab? { tabs.indices.contains(current) ? tabs[current] : nil }
@@ -70,57 +91,79 @@ final class BrowserModel: NSObject, ObservableObject {
             let c = WKWebViewConfiguration()
             c.allowsInlineMediaPlayback = true
             c.mediaTypesRequiringUserActionForPlayback = []
+            c.defaultWebpagePreferences.preferredContentMode = desktopMode ? .desktop : .mobile
             return c
         }()
-        config.defaultWebpagePreferences.preferredContentMode = desktopMode ? .desktop : .mobile
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.navigationDelegate = self
         wv.uiDelegate = self
         wv.allowsBackForwardNavigationGestures = true
         wv.scrollView.contentInsetAdjustmentBehavior = .never
+        // Reserve two-finger translation for commands. Keep WebKit's pinch enabled.
+        wv.scrollView.panGestureRecognizer.maximumNumberOfTouches = 1
         wv.isOpaque = false
         wv.backgroundColor = .black
         return wv
     }
 
-    @discardableResult
-    private func register(_ wv: WKWebView, select: Bool) -> Tab {
+    private func register(_ wv: WKWebView) -> Tab {
         let tab = Tab(webView: wv)
         tab.observers = [
             wv.observe(\.estimatedProgress) { [weak self] _, _ in self?.refresh() },
             wv.observe(\.isLoading) { [weak self] _, _ in self?.refresh() },
+            wv.observe(\.canGoBack) { [weak self] _, _ in self?.refresh() },
+            wv.observe(\.canGoForward) { [weak self] _, _ in self?.refresh() },
             wv.observe(\.title) { [weak self] _, _ in self?.refresh() },
             wv.observe(\.url) { [weak self] _, _ in self?.refresh() },
         ]
         tabs.append(tab)
-        if select { current = tabs.count - 1 }
         return tab
     }
 
-    func addTab(_ url: URL, select: Bool = true) {
-        let wv = makeWebView()
-        register(wv, select: select)
-        wv.load(URLRequest(url: url))
+    private func activate(_ index: Int) {
+        if current != index { currentTab?.webView.endEditing(true) }
+        current = index
+        let tab = tabs[index]
+        // Restore background pages only when visited.
+        if let url = tab.deferredURL {
+            tab.deferredURL = nil
+            tab.pendingURL = url
+            tab.webView.load(URLRequest(url: url))
+        } else if tab.needsReload {
+            tab.webView.reload()
+        }
+        tab.needsReload = false
+        refresh()
+        save()
     }
 
     func newTab() {
-        addTab(URL(string: BrowserModel.home)!)
+        let tab = register(makeWebView())
+        tab.deferredURL = Self.home
+        activate(tabs.count - 1)
     }
 
     func closeTab(_ tab: Tab) {
         guard let i = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        tab.observers.forEach { $0.invalidate() }
+        tab.observers.removeAll()
+        tab.webView.navigationDelegate = nil
+        tab.webView.uiDelegate = nil
+        tab.webView.endEditing(true)
+        tab.webView.stopLoading()
         tabs.remove(at: i)
         if tabs.isEmpty {
-            addTab(URL(string: BrowserModel.home)!)
-        } else if current >= tabs.count || i < current {
-            current = max(0, current - 1)
+            newTab()
+        } else if i == current {
+            activate(min(i, tabs.count - 1))
+        } else {
+            if i < current { current -= 1 }
+            save()
         }
-        refresh()
     }
 
     func select(_ tab: Tab) {
-        if let i = tabs.firstIndex(where: { $0.id == tab.id }) { current = i }
-        refresh()
+        if let i = tabs.firstIndex(where: { $0.id == tab.id }), i != current { activate(i) }
     }
 
     func cycleTab(_ delta: Int) {
@@ -128,8 +171,7 @@ final class BrowserModel: NSObject, ObservableObject {
             flash("Only one tab")
             return
         }
-        current = (current + delta + tabs.count) % tabs.count
-        refresh()
+        activate((current + delta + tabs.count) % tabs.count)
         flash("\(current + 1)/\(tabs.count)  \(currentTab?.title ?? "")")
     }
 
@@ -137,36 +179,38 @@ final class BrowserModel: NSObject, ObservableObject {
 
     func go(_ input: String) {
         guard let url = BrowserModel.resolve(input) else { return }
+        currentTab?.pendingURL = url
         currentTab?.webView.load(URLRequest(url: url))
+        save()
         closePanel()
     }
 
     func reload() {
-        currentTab?.webView.reload()
+        guard let tab = currentTab else { return }
+        if tab.webView.reload() == nil, let url = tab.pendingURL {
+            tab.webView.load(URLRequest(url: url))
+        }
         flash("Reloading")
     }
 
     func toggleDesktop() {
         desktopMode.toggle()
         UserDefaults.standard.set(desktopMode, forKey: "desktopMode")
-        // Content mode is fixed per web view configuration, so rebuild each tab in place.
-        let urls = tabs.map { $0.webView.url }
-        let keep = current
-        tabs.removeAll()
-        for u in urls { addTab(u ?? URL(string: BrowserModel.home)!, select: false) }
-        current = keep
-        refresh()
+        // Apply preferences on navigation without replacing history or popup windows.
+        for tab in tabs { tab.needsReload = true }
+        activate(current)
         flash(desktopMode ? "Desktop sites" : "Mobile sites")
     }
 
     static func resolve(_ raw: String) -> URL? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
-        if text.contains("://"), let u = URL(string: text) { return u }
-        let looksLikeHost = !text.contains(" ") && (text.contains(".") || text.hasPrefix("localhost"))
+        if let u = pageURL(text) { return u }
+        let looksLikeHost = !text.contains("://") && !text.contains(where: { $0.isWhitespace })
+            && (text.contains(".") || text.hasPrefix("localhost"))
         if looksLikeHost {
             let scheme = text.hasPrefix("localhost") || text.first!.isNumber ? "http" : "https"
-            if let u = URL(string: "\(scheme)://\(text)") { return u }
+            if let u = pageURL("\(scheme)://\(text)") { return u }
         }
         var comps = URLComponents(string: "https://www.google.com/search")!
         comps.queryItems = [URLQueryItem(name: "q", value: text)]
@@ -175,7 +219,10 @@ final class BrowserModel: NSObject, ObservableObject {
 
     // MARK: Panel + state
 
-    func openPanel() { panelOpen = true }
+    func openPanel() {
+        currentTab?.webView.endEditing(true)
+        panelOpen = true
+    }
 
     func closePanel() {
         panelOpen = false
@@ -192,36 +239,67 @@ final class BrowserModel: NSObject, ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 
-    private func refresh() {
-        DispatchQueue.main.async {
+    private nonisolated func refresh() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
             let wv = self.currentTab?.webView
-            self.isLoading = wv?.isLoading ?? false
-            self.progress = wv?.estimatedProgress ?? 0
-            self.revision &+= 1
+            let loading = wv?.isLoading ?? false
+            let progress = wv?.estimatedProgress ?? 0
+            if self.isLoading != loading { self.isLoading = loading }
+            if self.progress != progress { self.progress = progress }
+            // Titles and history flags belong to WebKit, not @Published properties.
+            if self.panelOpen { self.objectWillChange.send() }
         }
     }
 
     func save() {
-        UserDefaults.standard.set(tabs.compactMap { $0.webView.url?.absoluteString }, forKey: "tabs")
+        let urls = tabs.map { tab -> String in
+            guard let url = tab.url, let scheme = url.scheme?.lowercased(),
+                  scheme == "https" || scheme == "http" else { return "" }
+            return url.absoluteString
+        }
+        UserDefaults.standard.set(urls, forKey: "tabs")
         UserDefaults.standard.set(current, forKey: "current")
     }
 }
 
 extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        if navigationAction.targetFrame?.isMainFrame != false {
+            preferences.preferredContentMode = desktopMode ? .desktop : .mobile
+        }
+        decisionHandler(.allow, preferences)
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        tabs.first { $0.webView === webView }?.pendingURL = nil
+        save()
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         save()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         let code = (error as NSError).code
-        if code != NSURLErrorCancelled { flash(error.localizedDescription) }
+        guard code != NSURLErrorCancelled else { return }
+        if webView.backForwardList.currentItem != nil {
+            tabs.first { $0.webView === webView }?.pendingURL = nil
+        }
+        save()
+        if webView === currentTab?.webView { flash(error.localizedDescription) }
     }
 
     // target=_blank and window.open land in a new tab.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         let wv = makeWebView(configuration: configuration)
-        register(wv, select: true)
+        // WebKit owns the initial navigation, including POST bodies and about:blank.
+        let tab = register(wv)
+        tab.pendingURL = navigationAction.request.url
+        activate(tabs.count - 1)
         flash("Opened in new tab")
         return wv
     }

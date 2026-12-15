@@ -1,13 +1,42 @@
 import SwiftUI
+import WebKit
 
 struct CommandPanel: View {
     @EnvironmentObject var model: BrowserModel
     @State private var address = ""
+    @State private var editingNewTab: UUID?
+    @State private var contentHeight: CGFloat?
     @FocusState private var addressFocused: Bool
 
     var body: some View {
+        // Keep one text field mounted as the keyboard changes the available height.
+        ScrollView {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .frame(maxWidth: 640, maxHeight: contentHeight)
+        .background(Theme.navy.opacity(0.92), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+        .onChange(of: model.currentTab?.id, initial: true) { _, id in
+            address = id == editingNewTab ? "" : model.currentTab?.url?.absoluteString ?? ""
+            editingNewTab = nil
+        }
+        .onChange(of: model.currentTab?.url) { _, url in
+            if !addressFocused { address = url?.absoluteString ?? "" }
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 14) {
             Capsule().fill(.white.opacity(0.3)).frame(width: 36, height: 4)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+                .gesture(DragGesture().onEnded { if $0.translation.height > 60 { model.closePanel() } })
 
             addressBar
             controls
@@ -20,13 +49,6 @@ struct CommandPanel: View {
                 .multilineTextAlignment(.center)
         }
         .padding(16)
-        .frame(maxWidth: 640)
-        .background(Theme.navy.opacity(0.92), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
-        .padding(.horizontal, 12)
-        .padding(.bottom, 12)
-        .onAppear { address = model.currentTab?.webView.url?.absoluteString ?? "" }
-        .gesture(DragGesture().onEnded { if $0.translation.height > 60 { model.closePanel() } })
     }
 
     private var addressBar: some View {
@@ -58,9 +80,13 @@ struct CommandPanel: View {
             control("arrow.clockwise") { model.reload(); model.closePanel() }
             control(model.desktopMode ? "desktopcomputer" : "iphone") { model.toggleDesktop() }
             control("square.and.arrow.up") { share() }
-            control("plus") { model.newTab(); address = "" ; addressFocused = true }
+            control("plus") {
+                model.newTab()
+                editingNewTab = model.currentTab?.id
+                address = ""
+                addressFocused = true
+            }
         }
-        .id(model.revision)
     }
 
     private func control(_ symbol: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
@@ -84,7 +110,7 @@ struct CommandPanel: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .background(
-                        fav.url == BrowserModel.home ? Theme.rust.opacity(0.85) : .white.opacity(0.08),
+                        fav.url == BrowserModel.home.absoluteString ? Theme.rust.opacity(0.85) : .white.opacity(0.08),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                     )
                 }
@@ -94,41 +120,42 @@ struct CommandPanel: View {
     }
 
     private var tabStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(model.tabs) { tab in
-                    let active = tab.id == model.currentTab?.id
-                    HStack(spacing: 8) {
-                        Text(tab.title)
-                            .font(.footnote.weight(active ? .semibold : .regular))
-                            .lineLimit(1)
-                            .frame(maxWidth: 150, alignment: .leading)
-                        Button { model.closeTab(tab) } label: {
-                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                                .frame(width: 24, height: 24)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(model.tabs) { tab in
+                        let active = tab.id == model.currentTab?.id
+                        HStack(spacing: 8) {
+                            Text(tab.title)
+                                .font(.footnote.weight(active ? .semibold : .regular))
+                                .lineLimit(1)
+                                .frame(maxWidth: 150, alignment: .leading)
+                                .contentShape(Rectangle())
+                                .onTapGesture { model.select(tab) }
+                            Button { model.closeTab(tab) } label: {
+                                Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                                    .frame(width: 24, height: 24)
+                            }
+                            .foregroundStyle(.white.opacity(0.5))
                         }
-                        .foregroundStyle(.white.opacity(0.5))
-                    }
-                    .padding(.leading, 12)
-                    .padding(.trailing, 4)
-                    .frame(height: 36)
-                    .background(.white.opacity(active ? 0.18 : 0.06), in: Capsule())
-                    .overlay(Capsule().stroke(active ? Theme.rust : .clear, lineWidth: 1))
-                    .foregroundStyle(.white)
-                    .onTapGesture {
-                        model.select(tab)
-                        address = tab.webView.url?.absoluteString ?? ""
+                        .padding(.leading, 12)
+                        .padding(.trailing, 4)
+                        .frame(height: 36)
+                        .background(.white.opacity(active ? 0.18 : 0.06), in: Capsule())
+                        .overlay(Capsule().stroke(active ? Theme.rust : .clear, lineWidth: 1))
+                        .foregroundStyle(.white)
                     }
                 }
             }
+            .onChange(of: model.currentTab?.id, initial: true) { _, id in
+                if let id { reader.scrollTo(id, anchor: .center) }
+            }
         }
-        .id(model.revision)
     }
 
     private func share() {
         guard let url = model.currentTab?.webView.url,
-              let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let root = scene.keyWindow?.rootViewController else { return }
+              let root = model.currentTab?.webView.window?.rootViewController else { return }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = root.view
         sheet.popoverPresentationController?.sourceRect = CGRect(x: root.view.bounds.midX, y: root.view.bounds.maxY - 80, width: 1, height: 1)

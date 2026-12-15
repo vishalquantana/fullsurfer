@@ -22,7 +22,8 @@ struct BrowserScreen: View {
             Color.black.ignoresSafeArea()
 
             WebContainer(model: model)
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container)
+                .allowsHitTesting(!model.panelOpen)
 
             // Thin load progress line along the very top edge.
             if model.isLoading {

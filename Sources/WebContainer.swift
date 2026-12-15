@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Hosts the current tab's web view and owns the two-finger gestures.
 /// Single-finger touches are left entirely to the page, and the screen edges to iOS.
@@ -35,20 +36,19 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(twoFingerTap))
         tap.numberOfTouchesRequired = 2
+        tap.delaysTouchesEnded = false
         tap.delegate = self
         view.addGestureRecognizer(tap)
 
-        for direction in [UISwipeGestureRecognizer.Direction.left, .right, .up, .down] {
-            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(twoFingerSwipe(_:)))
-            swipe.numberOfTouchesRequired = 2
-            swipe.direction = direction
-            swipe.delegate = self
-            view.addGestureRecognizer(swipe)
-        }
+        let swipe = TwoFingerSwipe(target: self, action: #selector(twoFingerSwipe(_:)))
+        swipe.delaysTouchesEnded = false
+        swipe.delegate = self
+        view.addGestureRecognizer(swipe)
     }
 
     func show(_ webView: WKWebView?) {
         guard shown !== webView else { return }
+        shown?.endEditing(true)
         shown?.removeFromSuperview()
         shown = webView
         guard let webView else { return }
@@ -67,7 +67,7 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
         model.togglePanel()
     }
 
-    @objc private func twoFingerSwipe(_ g: UISwipeGestureRecognizer) {
+    @objc private func twoFingerSwipe(_ g: TwoFingerSwipe) {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         switch g.direction {
         case .left: model.cycleTab(1)
@@ -78,9 +78,69 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
         }
     }
 
-    // Run alongside the web view's own scroll/zoom recognizers instead of fighting them.
+    // Give the panel tap priority over the web view's two-finger zoom-out tap.
+    func gestureRecognizer(_ g: UIGestureRecognizer,
+                           shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        g is UITapGestureRecognizer && (other as? UITapGestureRecognizer)?.numberOfTouchesRequired == 2
+    }
+
     func gestureRecognizer(_ g: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
+        if other is UIPinchGestureRecognizer || other is UIScreenEdgePanGestureRecognizer { return false }
+        if let tap = other as? UITapGestureRecognizer, tap.numberOfTouchesRequired == 2 { return false }
+        return other.view !== view
+    }
+}
+
+/// A swipe needs both fingers moving together. A moving pinch can have the same
+/// centre velocity as a swipe, so check the displacement of each finger.
+private final class TwoFingerSwipe: UIGestureRecognizer {
+    private var starts: [UITouch: CGPoint] = [:]
+    private var startTime: TimeInterval = 0
+    private(set) var direction: UISwipeGestureRecognizer.Direction = []
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if starts.isEmpty { startTime = event.timestamp }
+        for touch in touches { starts[touch] = touch.location(in: view) }
+        if starts.count > 2 || event.timestamp - startTime > 0.15 { state = .failed }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard event.timestamp - startTime < 0.5 else { state = .failed; return }
+        let moves = starts.map { touch, start in
+            let point = touch.location(in: view)
+            return CGPoint(x: point.x - start.x, y: point.y - start.y)
+        }
+        guard moves.count == 2 else {
+            if let move = moves.first, hypot(move.x, move.y) > 10 { state = .failed }
+            return
+        }
+        let a = moves[0], b = moves[1]
+        guard hypot(a.x - b.x, a.y - b.y) < 22 else { state = .failed; return }
+        let x = (a.x + b.x) / 2, y = (a.y + b.y) / 2
+        guard max(abs(x), abs(y)) >= 48 else { return }
+        if abs(x) > 1.5 * abs(y) {
+            direction = x < 0 ? .left : .right
+        } else if abs(y) > 1.5 * abs(x) {
+            direction = y < 0 ? .up : .down
+        } else {
+            state = .failed
+            return
+        }
+        state = .recognized
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if state == .possible { state = .failed }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = .cancelled
+    }
+
+    override func reset() {
+        super.reset()
+        starts.removeAll()
+        direction = []
     }
 }
