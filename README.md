@@ -43,7 +43,7 @@ You need a Mac with Xcode 27 or later, [XcodeGen](https://github.com/yonaskolb/X
    HOME_HOST = example.com
    ```
 
-   `HOME_HOST` is the site the app opens on first launch and for new tabs. Leave it out to use the default.
+   `HOME_HOST` is the site the app opens on first launch and for new tabs. Leave it out to use the default, quantana.com.au.
 
 2. Generate the project and open it:
 

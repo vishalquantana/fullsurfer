@@ -8,6 +8,6 @@ DEVELOPMENT_TEAM =
 PRODUCT_BUNDLE_IDENTIFIER = com.example.fullsurfer
 
 // Host the app opens on first launch and for new tabs (https is assumed).
-HOME_HOST = www.google.com
+HOME_HOST = quantana.com.au
 
 #include? "Local.xcconfig"
