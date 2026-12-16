@@ -27,7 +27,7 @@ enum AdDomains {
 
 @MainActor
 final class Tab: Identifiable {
-    let id = UUID()
+    let id: UUID
     let webView: WKWebView
     var observers: [NSKeyValueObservation] = []
 
@@ -39,8 +39,9 @@ final class Tab: Identifiable {
 
     var url: URL? { deferredURL ?? pendingURL ?? webView.url }
 
-    init(webView: WKWebView) {
+    init(webView: WKWebView, id: UUID = UUID()) {
         self.webView = webView
+        self.id = id
     }
 
     var title: String {
@@ -64,8 +65,7 @@ final class BrowserModel: NSObject, ObservableObject {
     let favourites: [Favourite] = [
         Favourite(title: "Home", symbol: "house", url: BrowserModel.home.absoluteString),
         Favourite(title: "Search", symbol: "magnifyingglass", url: "https://www.google.com"),
-        Favourite(title: "Wikipedia", symbol: "book", url: "https://en.wikipedia.org"),
-        Favourite(title: "GitHub", symbol: "chevron.left.forwardslash.chevron.right", url: "https://github.com"),
+        Favourite(title: "Quantana", symbol: "building.2", url: "https://quantana.com.au"),
     ]
 
     @Published var tabs: [Tab] = []
@@ -88,9 +88,13 @@ final class BrowserModel: NSObject, ObservableObject {
         let saved = UserDefaults.standard.stringArray(forKey: "tabs") ?? []
         let selected = UserDefaults.standard.integer(forKey: "current")
         // Keep one slot per saved tab, including blank popups and invalid URLs.
-        for value in saved {
-            let tab = register(makeWebView())
+        let ids = UserDefaults.standard.stringArray(forKey: "tabIDs") ?? []
+        for (i, value) in saved.enumerated() {
+            let id = ids.indices.contains(i) ? UUID(uuidString: ids[i]) : nil
+            let tab = register(makeWebView(), id: id ?? UUID())
             tab.deferredURL = Self.pageURL(value) ?? Self.home
+            // Previews survive relaunches, so the tab view is never a wall of blanks.
+            tab.snapshot = UIImage(contentsOfFile: Self.snapshotFile(tab.id).path)
         }
         if tabs.isEmpty {
             newTab()
@@ -120,6 +124,8 @@ final class BrowserModel: NSObject, ObservableObject {
             installScripts(on: c.userContentController)
             return c
         }()
+        // Let every page zoom, including ones that ask the browser to lock the scale.
+        config.ignoresViewportScaleLimits = true
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.isFindInteractionEnabled = true
         wv.navigationDelegate = self
@@ -133,8 +139,8 @@ final class BrowserModel: NSObject, ObservableObject {
         return wv
     }
 
-    private func register(_ wv: WKWebView) -> Tab {
-        let tab = Tab(webView: wv)
+    private func register(_ wv: WKWebView, id: UUID = UUID()) -> Tab {
+        let tab = Tab(webView: wv, id: id)
         tab.observers = [
             wv.observe(\.estimatedProgress) { [weak self] _, _ in self?.refresh() },
             wv.observe(\.isLoading) { [weak self] _, _ in self?.refresh() },
@@ -182,6 +188,7 @@ final class BrowserModel: NSObject, ObservableObject {
         tab.webView.endEditing(true)
         tab.webView.stopLoading()
         tabs.remove(at: i)
+        try? FileManager.default.removeItem(at: Self.snapshotFile(tab.id))
         if tabs.isEmpty {
             newTab()
         } else if i == current {
@@ -260,6 +267,38 @@ final class BrowserModel: NSObject, ObservableObject {
             wv.becomeFirstResponder()
             wv.findInteraction?.presentFindNavigator(showingReplace: false)
         }
+    }
+
+    // MARK: Text size (remembered per site)
+
+    private static let textSizes: [Double] = [0.5, 0.67, 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2]
+
+    private func textSize(for host: String?) -> Double {
+        guard let host else { return 1 }
+        return (UserDefaults.standard.dictionary(forKey: "textSizes") as? [String: Double])?[host] ?? 1
+    }
+
+    var currentTextSize: Double { textSize(for: currentTab?.url?.host) }
+
+    // Scales text only and lets the page reflow. (WKWebView.pageZoom shrinks the whole
+    // page instead and leaves an empty band beside it.)
+    private func applyTextSize(to webView: WKWebView) {
+        let size = textSize(for: webView.url?.host)
+        let value = size == 1 ? "" : "\(Int((size * 100).rounded()))%"
+        webView.evaluateJavaScript("document.documentElement.style.webkitTextSizeAdjust = '\(value)'")
+    }
+
+    /// Steps the page's text size down (-1), up (+1) or back to 100% (0).
+    func stepTextSize(_ delta: Int) {
+        guard let tab = currentTab, let host = tab.url?.host else { return }
+        let sizes = Self.textSizes
+        let nearest = sizes.indices.min { abs(sizes[$0] - currentTextSize) < abs(sizes[$1] - currentTextSize) } ?? 4
+        let size = delta == 0 ? 1 : sizes[max(0, min(sizes.count - 1, nearest + delta))]
+        var saved = UserDefaults.standard.dictionary(forKey: "textSizes") as? [String: Double] ?? [:]
+        saved[host] = size == 1 ? nil : size
+        UserDefaults.standard.set(saved, forKey: "textSizes")
+        for other in tabs where other.url?.host == host { applyTextSize(to: other.webView) }
+        objectWillChange.send()
     }
 
     // MARK: Tap-to-arrow-key (for presenting slides and demos)
@@ -396,6 +435,11 @@ final class BrowserModel: NSObject, ObservableObject {
 
     func closeOverview() { overviewOpen = false }
 
+    private nonisolated static func snapshotFile(_ id: UUID) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("snapshots/\(id.uuidString).jpg")
+    }
+
     private func snapshot(_ tab: Tab?, then done: (() -> Void)? = nil) {
         guard let tab, tab.webView.window != nil, tab.webView.bounds.width > 0 else {
             done?()
@@ -405,7 +449,15 @@ final class BrowserModel: NSObject, ObservableObject {
         config.snapshotWidth = NSNumber(value: Double(min(tab.webView.bounds.width, 500)))
         tab.webView.takeSnapshot(with: config) { [weak self] image, _ in
             MainActor.assumeIsolated {
-                if let image { tab.snapshot = image }
+                if let image {
+                    tab.snapshot = image
+                    let file = Self.snapshotFile(tab.id)
+                    DispatchQueue.global(qos: .utility).async {
+                        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                                 withIntermediateDirectories: true)
+                        try? image.jpegData(compressionQuality: 0.7)?.write(to: file, options: .atomic)
+                    }
+                }
                 self?.objectWillChange.send()
                 done?()
             }
@@ -440,6 +492,7 @@ final class BrowserModel: NSObject, ObservableObject {
             return url.absoluteString
         }
         UserDefaults.standard.set(urls, forKey: "tabs")
+        UserDefaults.standard.set(tabs.map(\.id.uuidString), forKey: "tabIDs")
         UserDefaults.standard.set(current, forKey: "current")
     }
 }
@@ -456,10 +509,17 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         tabs.first { $0.webView === webView }?.pendingURL = nil
+        applyTextSize(to: webView)
         save()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        applyTextSize(to: webView)
+        // Refresh the preview once the page has had a moment to paint.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, webView === self.currentTab?.webView, !self.overviewOpen else { return }
+            self.snapshot(self.currentTab)
+        }
         save()
     }
 

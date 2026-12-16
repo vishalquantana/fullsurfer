@@ -38,9 +38,20 @@ struct CommandPanel: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture().onEnded { if $0.translation.height > 60 { model.closePanel() } })
 
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("FullSurfer")
+                    .font(.system(.headline, design: .serif).weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                Text("by Quantana")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+            .frame(maxWidth: .infinity)
+
             addressBar
             controls
             tools
+            textSize
             favourites
             tabStrip
 
@@ -99,6 +110,22 @@ struct CommandPanel: View {
             control("doc.text.magnifyingglass") { model.find() }
             control("square.and.arrow.up") { share() }
         }
+    }
+
+    // Text size for this site: smaller, reset, larger.
+    private var textSize: some View {
+        HStack(spacing: 0) {
+            control("textformat.size.smaller") { model.stepTextSize(-1) }
+            Button { model.stepTextSize(0) } label: {
+                Text("\(Int((model.currentTextSize * 100).rounded()))%")
+                    .font(.system(.subheadline, design: .monospaced).weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .foregroundStyle(.white.opacity(0.9))
+            control("textformat.size.larger") { model.stepTextSize(1) }
+        }
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var siteModeSymbol: String {

@@ -14,6 +14,7 @@ One-finger touches always go to the page, so sites behave as they do in any brow
 | Two-finger swipe left / right | Next / previous tab |
 | Two-finger swipe down | Reload |
 | Pinch in on a fully zoomed-out page | Open the curved tab view |
+| Double tap | Zoom in on that spot; double tap again to zoom back out |
 | One-finger swipe from the left / right edge | Back / forward |
 | Tap the small dot, bottom-right | Open the command panel (fallback if a page swallows the gestures) |
 
@@ -21,7 +22,8 @@ The bottom-edge and top-edge swipes are left to iOS (Home, Split View, Control C
 
 ## Features
 
-- **Curved tab view.** Tabs are page snapshots laid out along the inside of a curved wall. Swipe along it, tap a card to switch, tap ✕ to close.
+- **Curved tab view.** Tabs are page snapshots laid out along the inside of a curved wall. Swipe along it, tap a card to switch, tap ✕ to close. Snapshots are kept across relaunches.
+- **Text size per site.** Make a site's text smaller or larger from the command panel; the choice is remembered for that site.
 - **Auto desktop sites.** Asks for the desktop site when the page is 600pt or wider (the Duo's inner display) and the mobile site otherwise. Can be forced to desktop or mobile. Applies on the next page load.
 - **Side taps as arrow keys.** For presenting slides and demos: a tap in the left or right fifth of the page that lands on nothing interactive sends a left or right arrow key press. Off by default.
 - **Ad and tracker blocking.** A short built-in list of the largest ad and tracking networks, applied to third-party requests. It is a starting point, not a full blocker.

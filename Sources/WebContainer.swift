@@ -49,6 +49,31 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
         pinch.delegate = self
         view.addGestureRecognizer(pinch)
         overviewPinch = pinch
+
+        let zoomTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapped(_:)))
+        zoomTap.numberOfTapsRequired = 2
+        zoomTap.delegate = self
+        view.addGestureRecognizer(zoomTap)
+        doubleTap = zoomTap
+    }
+
+    private weak var doubleTap: UITapGestureRecognizer?
+
+    // Double tap zooms in on the tapped spot; double tap again zooms back out.
+    @objc private func doubleTapped(_ g: UITapGestureRecognizer) {
+        guard let scroll = model.currentTab?.webView.scrollView else { return }
+        let fit = scroll.minimumZoomScale
+        if scroll.zoomScale > fit * 1.05 {
+            scroll.setZoomScale(fit, animated: true)
+            return
+        }
+        let target = min(scroll.maximumZoomScale, fit * 2.2)
+        guard target > fit * 1.05 else { return }
+        let touch = g.location(in: scroll)
+        let centre = CGPoint(x: touch.x / scroll.zoomScale, y: touch.y / scroll.zoomScale)
+        let size = CGSize(width: scroll.bounds.width / target, height: scroll.bounds.height / target)
+        scroll.zoom(to: CGRect(x: centre.x - size.width / 2, y: centre.y - size.height / 2,
+                               width: size.width, height: size.height), animated: true)
     }
 
     private weak var overviewPinch: UIPinchGestureRecognizer?
@@ -104,7 +129,10 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
     // Give the panel tap priority over the web view's two-finger zoom-out tap.
     func gestureRecognizer(_ g: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        g is UITapGestureRecognizer && (other as? UITapGestureRecognizer)?.numberOfTouchesRequired == 2
+        // Ours replaces the web view's own double-tap zoom, so the two never both fire.
+        if g === doubleTap, let tap = other as? UITapGestureRecognizer,
+           tap.numberOfTapsRequired == 2, tap.numberOfTouchesRequired == 1 { return true }
+        return g is UITapGestureRecognizer && (other as? UITapGestureRecognizer)?.numberOfTouchesRequired == 2
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer,
