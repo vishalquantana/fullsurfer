@@ -17,6 +17,7 @@ struct BrowserScreen: View {
     @EnvironmentObject var model: BrowserModel
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("seenGestureHint") private var seenGestureHint = false
+    @State private var watchLink: WatchLink?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -95,6 +96,8 @@ struct BrowserScreen: View {
         #if DEBUG
         .task { await model.runScreenshotDemo() }
         #endif
+        .onOpenURL { model.openShared($0) }
+        .onAppear { if watchLink == nil { watchLink = WatchLink(model: model) } }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.openCopiedLink() } else { model.save() }
         }

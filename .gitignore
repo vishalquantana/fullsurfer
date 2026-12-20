@@ -9,6 +9,7 @@
 # Personal signing team, bundle ID and home page.
 /Local.xcconfig
 /build-personal/
+/build-personal-watch/
 /CODEX-REVIEW.md
 /site/node_modules/
 /site/.wrangler/

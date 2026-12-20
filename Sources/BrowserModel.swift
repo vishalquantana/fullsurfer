@@ -365,7 +365,16 @@ final class BrowserModel: NSObject, ObservableObject {
         }
     }
 
-    private func openInTab(_ url: URL) {
+    /// A page sent from another app's share sheet arrives as fullsurfer://open?url=<page>.
+    func openShared(_ link: URL) {
+        guard link.scheme == "fullsurfer",
+              let page = URLComponents(url: link, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "url" })?.value,
+              let url = Self.pageURL(page) else { return }
+        openInTab(url, message: "Opened shared page")
+    }
+
+    private func openInTab(_ url: URL, message: String = "Opened copied link") {
         closePanel()
         closeOverview()
         if let existing = tabs.first(where: { $0.url?.absoluteString == url.absoluteString }) {
@@ -375,7 +384,7 @@ final class BrowserModel: NSObject, ObservableObject {
         let tab = register(makeWebView())
         tab.deferredURL = url
         activate(tabs.count - 1)
-        flash("Opened copied link")
+        flash(message)
     }
 
     // MARK: Tap-to-arrow-key (for presenting slides and demos)
@@ -396,6 +405,12 @@ final class BrowserModel: NSObject, ObservableObject {
                                               injectionTime: .atDocumentStart, forMainFrameOnly: false))
         controller.addUserScript(WKUserScript(source: Self.tapKeysScript,
                                               injectionTime: .atDocumentStart, forMainFrameOnly: false))
+    }
+
+    /// Sends a left or right arrow key press to the current page (used by the watch remote).
+    func pressArrow(right: Bool) {
+        let (key, code) = right ? ("ArrowRight", 39) : ("ArrowLeft", 37)
+        currentTab?.webView.evaluateJavaScript("window.__sendKey && window.__sendKey('\(key)', \(code))")
     }
 
     // A tap in the outer fifth of the page that lands on nothing interactive becomes an
@@ -422,6 +437,7 @@ final class BrowserModel: NSObject, ObservableObject {
           target.dispatchEvent(ev);
         });
       }
+      window.__sendKey = send;
       window.addEventListener('click', function (e) {
         if (!window.__tapKeys || e.defaultPrevented || !e.isTrusted) return;
         var el = e.target;

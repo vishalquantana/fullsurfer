@@ -28,6 +28,8 @@ The bottom-edge and top-edge swipes are left to iOS (Home, Split View, Control C
 - **Side taps as arrow keys.** For presenting slides and demos: a tap in the left or right fifth of the page that lands on nothing interactive sends a left or right arrow key press. Off by default.
 - **Ad and tracker blocking.** A short built-in list of the largest ad and tracking networks, applied to third-party requests. It is a starting point, not a full blocker.
 - **Copied links open by themselves.** Copy a link in any other app, switch to FullSurfer, and it opens in a new tab (or switches to the tab already showing it). iOS asks before an app reads the clipboard; choose **Allow** under Settings > Apps > FullSurfer > Paste from Other Apps to stop the prompt. Can be turned off in the menu.
+- **Open from the share sheet.** In Safari or any other app, tap Share, then FullSurfer, and the page opens in a new tab.
+- **Apple Watch remote.** Big ← / → buttons send arrow keys to the page (for slides), plus previous tab, next tab and reload. FullSurfer needs to be open on the phone.
 - **Find in page**, share, downloads, and tabs that are restored on relaunch.
 
 All of these are in the command panel.
@@ -40,7 +42,7 @@ You need a Mac with Xcode 27 or later, [XcodeGen](https://github.com/yonaskolb/X
 
    ```
    DEVELOPMENT_TEAM = YOURTEAMID
-   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.fullsurfer
+   APP_BUNDLE_ID = com.yourname.fullsurfer
    HOME_HOST = example.com
    ```
 

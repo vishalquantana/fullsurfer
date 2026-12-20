@@ -4,8 +4,9 @@
 // Your Apple Developer team ID (Xcode > Settings > Accounts, or developer.apple.com > Membership).
 DEVELOPMENT_TEAM =
 
-// Must be unique to you if you sign with a personal team.
-PRODUCT_BUNDLE_IDENTIFIER = com.example.fullsurfer
+// Must be unique to you if you sign with a personal team. The share extension gets
+// this ID plus ".share".
+APP_BUNDLE_ID = com.example.fullsurfer
 
 // Host the app opens on first launch and for new tabs (https is assumed).
 HOME_HOST = quantana.com.au

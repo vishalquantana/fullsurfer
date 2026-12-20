@@ -10,6 +10,18 @@
 		<key>UISceneConfigurations</key>
 		<dict/>
 	</dict>
+	<!-- The share extension hands pages over as fullsurfer://open?url=<page>. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fullsurfer</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>HomeHost</key>
