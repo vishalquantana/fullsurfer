@@ -27,7 +27,8 @@ The bottom-edge and top-edge swipes are left to iOS (Home, Split View, Control C
 - **Auto desktop sites.** Asks for the desktop site when the page is 600pt or wider (the Duo's inner display) and the mobile site otherwise. Can be forced to desktop or mobile. Applies on the next page load.
 - **Side taps as arrow keys.** For presenting slides and demos: a tap in the left or right fifth of the page that lands on nothing interactive sends a left or right arrow key press. Off by default.
 - **Ad and tracker blocking.** A short built-in list of the largest ad and tracking networks, applied to third-party requests. It is a starting point, not a full blocker.
-- **Find in page**, share, and tabs that are restored on relaunch.
+- **Copied links open by themselves.** Copy a link in any other app, switch to FullSurfer, and it opens in a new tab (or switches to the tab already showing it). iOS asks before an app reads the clipboard; choose **Allow** under Settings > Apps > FullSurfer > Paste from Other Apps to stop the prompt. Can be turned off in the menu.
+- **Find in page**, share, downloads, and tabs that are restored on relaunch.
 
 All of these are in the command panel.
 

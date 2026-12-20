@@ -107,6 +107,9 @@ struct CommandPanel: View {
             control(model.tapKeys ? "arrow.left.and.right.square.fill" : "arrow.left.and.right.square") {
                 model.toggleTapKeys()
             }
+            control(model.openCopiedLinks ? "doc.on.clipboard.fill" : "doc.on.clipboard") {
+                model.toggleOpenCopiedLinks()
+            }
             control("doc.text.magnifyingglass") { model.find() }
             control("square.and.arrow.up") { share() }
         }

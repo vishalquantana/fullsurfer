@@ -36,6 +36,7 @@ Made for reading and presenting:
 • Text size per site, remembered for next time
 • Side taps as arrow keys, for presenting web slide decks to clients
 • Built-in blocking of the largest ad and tracking networks
+• Copy a link anywhere, switch to FullSurfer, and it opens in a new tab
 • Find in page, share, downloads, and tabs that come back after a restart
 
 FullSurfer collects nothing about you. It has no account, no analytics and no ads. It is open source under the MIT licence.
@@ -44,7 +45,7 @@ FullSurfer collects nothing about you. It has no account, no analytics and no ad
 - **Support URL:** https://fullsurfer.quantana.app/support
 - **Marketing URL:** https://fullsurfer.quantana.app
 - **Screenshots (6.9-inch iPhone):** `store/screenshots/iphone-6.9/` in this order: 1-full-screen, 2-curved-tabs, 3-menu, 4-gestures. App Store Connect scales them for smaller iPhones.
-- **Build:** 1.0 (2)
+- **Build:** 1.0 (3)
 
 ## App Review information
 - **Sign-in required:** No.

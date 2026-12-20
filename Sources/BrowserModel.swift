@@ -100,6 +100,7 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var siteMode = SiteMode(rawValue: UserDefaults.standard.string(forKey: "siteMode") ?? "") ?? .auto
     @Published var blockAds = UserDefaults.standard.object(forKey: "blockAds") as? Bool ?? true
     @Published var tapKeys = UserDefaults.standard.bool(forKey: "tapKeys")
+    @Published var openCopiedLinks = UserDefaults.standard.object(forKey: "openCopiedLinks") as? Bool ?? true
 
     private var toastWork: DispatchWorkItem?
     private var adRules: WKContentRuleList?
@@ -333,6 +334,48 @@ final class BrowserModel: NSObject, ObservableObject {
         UserDefaults.standard.set(saved, forKey: "textSizes")
         for other in tabs where other.url?.host == host { applyTextSize(to: other.webView) }
         objectWillChange.send()
+    }
+
+    // MARK: Copied links
+
+    func toggleOpenCopiedLinks() {
+        openCopiedLinks.toggle()
+        UserDefaults.standard.set(openCopiedLinks, forKey: "openCopiedLinks")
+        flash(openCopiedLinks ? "Copied links open in a new tab" : "Copied links left alone")
+    }
+
+    /// Called whenever the app comes to the front. A link copied elsewhere since last time
+    /// opens in a new tab (or switches to the tab that already shows it).
+    func openCopiedLink() {
+        let board = UIPasteboard.general
+        let change = board.changeCount
+        guard openCopiedLinks, change != UserDefaults.standard.integer(forKey: "pasteboardChange") else { return }
+        UserDefaults.standard.set(change, forKey: "pasteboardChange")
+        // Checking for a URL pattern doesn't read the clipboard, so it never triggers the
+        // paste prompt. Only a real link gets read.
+        board.detectPatterns(for: [.probableWebURL]) { result in
+            guard case .success(let found) = result, found.contains(.probableWebURL) else { return }
+            Task { @MainActor [weak self] in
+                guard let self, let text = board.url?.absoluteString ?? board.string,
+                      let url = Self.pageURL(text.trimmingCharacters(in: .whitespacesAndNewlines))
+                        ?? Self.resolve(text).flatMap({ Self.pageURL($0.absoluteString) }),
+                      !text.contains(where: \.isWhitespace) || board.url != nil else { return }
+                self.openInTab(url)
+            }
+        }
+    }
+
+    private func openInTab(_ url: URL) {
+        closePanel()
+        closeOverview()
+        if let existing = tabs.first(where: { $0.url?.absoluteString == url.absoluteString }) {
+            select(existing)
+            return flash("Already open: \(url.host ?? "")")
+        }
+        let tab = register(makeWebView())
+        tab.deferredURL = url
+        activate(tabs.count - 1)
+        flash("Opened copied link")
     }
 
     // MARK: Tap-to-arrow-key (for presenting slides and demos)

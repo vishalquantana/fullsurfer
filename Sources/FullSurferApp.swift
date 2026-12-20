@@ -95,8 +95,8 @@ struct BrowserScreen: View {
         #if DEBUG
         .task { await model.runScreenshotDemo() }
         #endif
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.save() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { model.openCopiedLink() } else { model.save() }
         }
     }
 }
