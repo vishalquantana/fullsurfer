@@ -34,6 +34,8 @@ final class Tab: Identifiable {
     var deferredURL: URL?
     var pendingURL: URL?
     var needsReload = false
+    // Set while the tab is showing the built-in error page for this address.
+    var failedURL: URL?
     // Last rendered frame, shown in the tab overview.
     var snapshot: UIImage?
 
@@ -53,7 +55,7 @@ final class Tab: Identifiable {
 @MainActor
 final class BrowserModel: NSObject, ObservableObject {
     // Set per build via HOME_HOST in Config.xcconfig / Local.xcconfig.
-    static let home: URL = {
+    private static let defaultHome: URL = {
         let host = Bundle.main.object(forInfoDictionaryKey: "HomeHost") as? String ?? ""
         if !host.isEmpty, !host.contains("$("),
            let url = URL(string: "https://" + host), url.host?.isEmpty == false {
@@ -62,11 +64,31 @@ final class BrowserModel: NSObject, ObservableObject {
         return URL(string: "https://www.google.com")!
     }()
 
-    let favourites: [Favourite] = [
+    /// The build's default, unless the user picked their own home page.
+    static var home: URL {
+        UserDefaults.standard.string(forKey: "homeURL").flatMap(pageURL) ?? defaultHome
+    }
+
+    func setHomeToCurrentPage() {
+        guard let url = currentTab?.url, Self.pageURL(url.absoluteString) != nil else {
+            return flash("This page can't be Home")
+        }
+        UserDefaults.standard.set(url.absoluteString, forKey: "homeURL")
+        objectWillChange.send()
+        flash("Home set to \(url.host ?? url.absoluteString)")
+    }
+
+    func resetHome() {
+        UserDefaults.standard.removeObject(forKey: "homeURL")
+        objectWillChange.send()
+        flash("Home reset to \(Self.defaultHome.host ?? "default")")
+    }
+
+    var favourites: [Favourite] { [
         Favourite(title: "Home", symbol: "house", url: BrowserModel.home.absoluteString),
         Favourite(title: "Search", symbol: "magnifyingglass", url: "https://www.google.com"),
         Favourite(title: "Quantana", symbol: "building.2", url: "https://quantana.com.au"),
-    ]
+    ] }
 
     @Published var tabs: [Tab] = []
     @Published var current = 0
@@ -81,6 +103,7 @@ final class BrowserModel: NSObject, ObservableObject {
 
     private var toastWork: DispatchWorkItem?
     private var adRules: WKContentRuleList?
+    private var downloads: [ObjectIdentifier: URL] = [:]
 
     override init() {
         super.init()
@@ -130,7 +153,8 @@ final class BrowserModel: NSObject, ObservableObject {
         wv.isFindInteractionEnabled = true
         wv.navigationDelegate = self
         wv.uiDelegate = self
-        wv.allowsBackForwardNavigationGestures = true
+        // Edge swipes are handled by WebContainer, which also reports a dead end.
+        wv.allowsBackForwardNavigationGestures = false
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         // Reserve two-finger translation for commands. Keep WebKit's pinch enabled.
         wv.scrollView.panGestureRecognizer.maximumNumberOfTouches = 1
@@ -220,6 +244,16 @@ final class BrowserModel: NSObject, ObservableObject {
         currentTab?.webView.load(URLRequest(url: url))
         save()
         closePanel()
+    }
+
+    func goBack() {
+        guard let wv = currentTab?.webView, wv.canGoBack else { return flash("No page to go back to") }
+        wv.goBack()
+    }
+
+    func goForward() {
+        guard let wv = currentTab?.webView, wv.canGoForward else { return flash("No page to go forward to") }
+        wv.goForward()
     }
 
     func reload() {
@@ -504,11 +538,36 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
         if navigationAction.targetFrame?.isMainFrame != false {
             preferences.preferredContentMode = contentMode(for: webView)
         }
-        decisionHandler(.allow, preferences)
+        // Phone, mail, maps and other apps' links belong to the system.
+        if let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),
+           !["http", "https", "about", "blob", "data", "file", "javascript"].contains(scheme) {
+            UIApplication.shared.open(url)
+            decisionHandler(.cancel, preferences)
+            return
+        }
+        decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow, preferences)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        tabs.first { $0.webView === webView }?.pendingURL = nil
+        if let tab = tabs.first(where: { $0.webView === webView }) {
+            // The error page is a blank document; keep showing the address that failed.
+            let onErrorPage = webView.url?.scheme == "about" && tab.failedURL != nil
+            tab.pendingURL = onErrorPage ? tab.failedURL : nil
+            if !onErrorPage { tab.failedURL = nil }
+        }
         applyTextSize(to: webView)
         save()
     }
@@ -530,7 +589,82 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
             tabs.first { $0.webView === webView }?.pendingURL = nil
         }
         save()
-        if webView === currentTab?.webView { flash(error.localizedDescription) }
+        showError(error, in: webView)
+    }
+
+    private func showError(_ error: Error, in webView: WKWebView) {
+        guard let tab = tabs.first(where: { $0.webView === webView }) else { return }
+        let failed = (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? tab.url
+        func escaped(_ text: String) -> String {
+            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+        }
+        let address = escaped(failed?.absoluteString ?? "")
+        let retry = address.isEmpty ? "" : "<a href=\"\(address)\">Try again</a>"
+        let html = """
+        <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+          body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+                 background: #0f1726; color: #ede8dd; font: 17px -apple-system, sans-serif; }
+          main { max-width: 30em; padding: 32px; }
+          h1 { font: 600 24px ui-serif, Georgia, serif; margin: 0 0 12px; }
+          p { color: #9aa3b5; line-height: 1.5; margin: 0 0 10px; word-break: break-word; }
+          a { display: inline-block; margin-top: 14px; padding: 12px 22px; border-radius: 10px;
+              background: #ede8dd; color: #0f1726; text-decoration: none; font-weight: 600; }
+        </style>
+        <main>
+          <h1>This page didn't load</h1>
+          <p>\(escaped(error.localizedDescription))</p>
+          <p>\(address)</p>
+          \(retry)
+        </main>
+        """
+        tab.failedURL = failed
+        webView.loadHTMLString(html, baseURL: nil)
+    }
+
+    // MARK: Page dialogs
+
+    /// Presents over whatever is on screen. Returns false if there is nowhere to present.
+    @discardableResult
+    private func present(_ controller: UIViewController) -> Bool {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              var top = scene.keyWindow?.rootViewController else { return false }
+        while let next = top.presentedViewController { top = next }
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = top.view
+            popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+        }
+        top.present(controller, animated: true)
+        return true
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let alert = UIAlertController(title: frame.request.url?.host, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+        if !present(alert) { completionHandler() }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let alert = UIAlertController(title: frame.request.url?.host, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+        if !present(alert) { completionHandler(false) }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        let alert = UIAlertController(title: frame.request.url?.host, message: prompt, preferredStyle: .alert)
+        alert.addTextField { $0.text = defaultText }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak alert] _ in
+            completionHandler(alert?.textFields?.first?.text)
+        })
+        if !present(alert) { completionHandler(nil) }
     }
 
     // target=_blank and window.open land in a new tab.
@@ -547,5 +681,29 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
 
     func webViewDidClose(_ webView: WKWebView) {
         if let tab = tabs.first(where: { $0.webView === webView }) { closeTab(tab) }
+    }
+}
+
+// Downloads land in a temporary folder, then the share sheet offers Save to Files and friends.
+extension BrowserModel: WKDownloadDelegate {
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("downloads/\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(suggestedFilename)
+        downloads[ObjectIdentifier(download)] = file
+        flash("Downloading \(suggestedFilename)")
+        completionHandler(file)
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        present(UIActivityViewController(activityItems: [file], applicationActivities: nil))
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        downloads.removeValue(forKey: ObjectIdentifier(download))
+        flash("Download failed")
     }
 }

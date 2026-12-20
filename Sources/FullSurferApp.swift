@@ -16,6 +16,7 @@ struct FullSurferApp: App {
 struct BrowserScreen: View {
     @EnvironmentObject var model: BrowserModel
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("seenGestureHint") private var seenGestureHint = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -66,6 +67,11 @@ struct BrowserScreen: View {
                 .padding(.bottom, 6)
             }
 
+            if !seenGestureHint {
+                GestureHint { seenGestureHint = true }
+                    .transition(.opacity)
+            }
+
             if let toast = model.toast {
                 VStack {
                     Text(toast)
@@ -83,8 +89,12 @@ struct BrowserScreen: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.86), value: model.panelOpen)
         .animation(.spring(response: 0.35, dampingFraction: 0.88), value: model.overviewOpen)
         .animation(.easeOut(duration: 0.2), value: model.toast)
+        .animation(.easeOut(duration: 0.25), value: seenGestureHint)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
+        #if DEBUG
+        .task { await model.runScreenshotDemo() }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.save() }
         }

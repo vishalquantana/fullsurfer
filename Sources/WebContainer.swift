@@ -55,6 +55,26 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
         zoomTap.delegate = self
         view.addGestureRecognizer(zoomTap)
         doubleTap = zoomTap
+
+        for edge in [UIRectEdge.left, .right] {
+            let pan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgeSwiped(_:)))
+            pan.edges = edge
+            pan.delegate = self
+            view.addGestureRecognizer(pan)
+        }
+    }
+
+    // Swipe in from the left edge to go back, from the right edge to go forward.
+    @objc private func edgeSwiped(_ g: UIScreenEdgePanGestureRecognizer) {
+        guard g.state == .ended else { return }
+        let dx = g.translation(in: view).x
+        if g.edges == .left, dx > 50 {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            model.goBack()
+        } else if g.edges == .right, dx < -50 {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            model.goForward()
+        }
     }
 
     private weak var doubleTap: UITapGestureRecognizer?

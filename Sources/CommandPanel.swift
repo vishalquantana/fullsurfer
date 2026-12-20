@@ -17,7 +17,7 @@ struct CommandPanel: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: 640, maxHeight: contentHeight)
-        .background(Theme.navy.opacity(0.92), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Theme.navy.opacity(0.97), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
@@ -157,11 +157,17 @@ struct CommandPanel: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .background(
-                        fav.url == BrowserModel.home.absoluteString ? Theme.rust.opacity(0.85) : .white.opacity(0.08),
+                        fav.title == "Home" ? Theme.rust.opacity(0.85) : .white.opacity(0.08),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                     )
                 }
                 .foregroundStyle(.white)
+                .contextMenu {
+                    if fav.title == "Home" {
+                        Button("Use this page as Home", systemImage: "house") { model.setHomeToCurrentPage() }
+                        Button("Reset Home", systemImage: "arrow.counterclockwise") { model.resetHome() }
+                    }
+                }
             }
         }
     }

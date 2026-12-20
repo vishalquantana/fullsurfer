@@ -8,8 +8,11 @@ struct TabOverview: View {
 
     var body: some View {
         GeometryReader { geo in
-            let cardW = geo.size.width * (geo.size.width > 500 ? 0.40 : 0.58)
-            let cardH = cardW * geo.size.height / max(geo.size.width, 1)
+            // Narrow enough that neighbours show on either side, short enough to leave room
+            // for the title, reflection and buttons on a tall phone.
+            let cardH = min(geo.size.width * (geo.size.width > 500 ? 0.40 : 0.46) * geo.size.height
+                            / max(geo.size.width, 1), geo.size.height * 0.52)
+            let cardW = cardH * geo.size.width / max(geo.size.height, 1)
 
             ZStack {
                 LinearGradient(colors: [Theme.navy, .black], startPoint: .top, endPoint: .bottom)
