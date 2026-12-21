@@ -58,3 +58,5 @@ FullSurfer is a full-screen web browser. There is deliberately no visible toolba
 3. Two-finger swipe left/right to switch tabs, down to reload. Swipe in from the screen edge to go back or forward.
 4. In the menu, the arrows button turns taps at the left and right edges of a page into arrow-key presses, used for presenting web slide decks.
 No account or sign-in is needed. The app collects no data.
+
+Since the 21 Dec 2026 "Information Needed" request, the Notes also carry the full reply in `store/REVIEW-REPLY.md`.
