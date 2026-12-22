@@ -93,11 +93,19 @@ struct BrowserScreen: View {
                 .allowsHitTesting(false)
                 .transition(.opacity)
             }
+
+            if let tap = model.bubble, !model.panelOpen, !model.overviewOpen {
+                GeometryReader { geo in
+                    ActionBubble(tap: tap, bounds: CGRect(origin: .zero, size: geo.size))
+                }
+                .ignoresSafeArea()
+            }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.86), value: model.panelOpen)
         .animation(.spring(response: 0.35, dampingFraction: 0.88), value: model.overviewOpen)
         .animation(.easeOut(duration: 0.2), value: model.toast)
         .animation(.easeOut(duration: 0.2), value: model.reader)
+        .animation(.spring(response: 0.22, dampingFraction: 0.82), value: model.bubble)
         .animation(.easeOut(duration: 0.25), value: seenGestureHint)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)

@@ -55,7 +55,7 @@ struct CommandPanel: View {
             favourites
             tabStrip
 
-            Text("2-finger tap: this panel  ·  2-finger swipe ←/→: tabs  ·  ↓: reload  ·  pinch in: all tabs  ·  edge swipe: back/forward")
+            Text("2-finger tap: this panel  ·  double tap: quick actions  ·  2-finger swipe ←/→: tabs  ·  ↓: reload  ·  pinch in: all tabs  ·  edge swipe: back/forward")
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.45))
                 .multilineTextAlignment(.center)

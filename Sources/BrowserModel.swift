@@ -100,6 +100,11 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var tapKeys = UserDefaults.standard.bool(forKey: "tapKeys")
     @Published var openCopiedLinks = UserDefaults.standard.object(forKey: "openCopiedLinks") as? Bool ?? true
 
+    @Published var bubble: CGPoint?
+    /// Set by the bubble's Zoom button; WebContainer performs the zoom at this point and clears it.
+    @Published var zoomRequest: CGPoint?
+    private var bubbleWork: DispatchWorkItem?
+
     private var toastWork: DispatchWorkItem?
     private var blockLists: [WKContentRuleList] = []
     private var exceptionList: WKContentRuleList?
@@ -185,6 +190,7 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     private func activate(_ index: Int) {
+        hideBubble()
         let previousIndex = current
         if current != index {
             currentTab?.webView.endEditing(true)
@@ -653,6 +659,7 @@ final class BrowserModel: NSObject, ObservableObject {
     // MARK: Panel + state
 
     func openPanel() {
+        hideBubble()
         currentTab?.webView.endEditing(true)
         panelOpen = true
     }
@@ -665,6 +672,7 @@ final class BrowserModel: NSObject, ObservableObject {
     func togglePanel() { panelOpen ? closePanel() : openPanel() }
 
     func openOverview() {
+        hideBubble()
         guard !overviewOpen else { return }
         closePanel()
         currentTab?.webView.endEditing(true)
@@ -673,6 +681,34 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     func closeOverview() { overviewOpen = false }
+
+    // MARK: Action bubble
+
+    func showBubble(at point: CGPoint) {
+        bubble = point
+        scheduleBubbleHide()
+    }
+
+    func hideBubble() {
+        bubbleWork?.cancel()
+        if bubble != nil { bubble = nil }
+    }
+
+    private func scheduleBubbleHide() {
+        bubbleWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.bubble = nil }
+        bubbleWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
+    }
+
+    var pageIsZoomed: Bool {
+        guard let s = currentTab?.webView.scrollView else { return false }
+        return s.zoomScale > s.minimumZoomScale * 1.05
+    }
+
+    #if DEBUG
+    func pinBubble(at point: CGPoint) { bubbleWork?.cancel(); bubble = point }
+    #endif
 
     private nonisolated static func snapshotFile(_ id: UUID) -> URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]

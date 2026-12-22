@@ -23,6 +23,9 @@ struct ReaderView: UIViewRepresentable {
         let edge = UIScreenEdgePanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.edge(_:)))
         edge.edges = .left
         wv.addGestureRecognizer(edge)
+        let dbl = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTap(_:)))
+        dbl.numberOfTapsRequired = 2
+        wv.addGestureRecognizer(dbl)
         load(into: wv)
         context.coordinator.loaded = article
         return wv
@@ -65,6 +68,11 @@ struct ReaderView: UIViewRepresentable {
             if g.state == .ended, g.translation(in: g.view).x > 50 {
                 Task { @MainActor in self.model.closeReader() }
             }
+        }
+
+        @objc func doubleTap(_ g: UITapGestureRecognizer) {
+            let p = g.location(in: g.view?.window)
+            Task { @MainActor in self.model.showBubble(at: p) }
         }
     }
 }

@@ -6,6 +6,7 @@ struct GestureHint: View {
 
     private let rows: [(String, String, String)] = [
         ("hand.tap", "Two-finger tap", "Open the menu: address bar, tabs and tools"),
+        ("hand.tap", "Double tap", "Quick actions: reader, private tab, blocking, zoom"),
         ("arrow.left.arrow.right", "Two-finger swipe left or right", "Switch tabs"),
         ("arrow.down", "Two-finger swipe down", "Reload the page"),
         ("arrow.down.right.and.arrow.up.left", "Pinch in", "See all your tabs"),

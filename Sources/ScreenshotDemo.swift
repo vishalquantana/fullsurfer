@@ -4,7 +4,7 @@ import UIKit
 /// Debug-only launch arguments for taking App Store screenshots in the simulator, where
 /// two-finger gestures can't be performed:
 ///   -demoURLs "https://a.example https://b.example"   open these as the only tabs
-///   -demo panel | tabs                                 then open the menu or the tab view
+///   -demo panel | tabs | reader | bubble        then open the menu, tab view, reader or bubble
 ///   -demoLandscape YES                                 lay out landscape, drawn turned 90° (rotate the capture back)
 extension BrowserModel {
     func runScreenshotDemo() async {
@@ -36,6 +36,7 @@ extension BrowserModel {
         case "panel": openPanel()
         case "tabs": openOverview()
         case "reader": toggleReader()
+        case "bubble": pinBubble(at: CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY))
         default: break
         }
     }

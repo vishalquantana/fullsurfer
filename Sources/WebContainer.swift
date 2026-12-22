@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import WebKit
 import UIKit.UIGestureRecognizerSubclass
 
@@ -19,6 +20,9 @@ struct WebContainer: UIViewControllerRepresentable {
 final class WebContainerController: UIViewController, UIGestureRecognizerDelegate {
     private let model: BrowserModel
     private weak var shown: WKWebView?
+    private var cancellables = Set<AnyCancellable>()
+    /// Web views whose scroll pan already hides the bubble, so the target is added once each.
+    private let scrollWatched = NSHashTable<WKWebView>.weakObjects()
 
     init(model: BrowserModel) {
         self.model = model
@@ -62,6 +66,11 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
             pan.delegate = self
             view.addGestureRecognizer(pan)
         }
+
+        model.$zoomRequest.compactMap { $0 }.receive(on: RunLoop.main).sink { [weak self] point in
+            self?.zoom(at: point)
+            self?.model.zoomRequest = nil
+        }.store(in: &cancellables)
     }
 
     // Swipe in from the left edge to go back, from the right edge to go forward.
@@ -79,8 +88,14 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
 
     private weak var doubleTap: UITapGestureRecognizer?
 
-    // Double tap zooms in on the tapped spot; double tap again zooms back out.
+    // Double tap shows the quick-action bubble. Zoom is one of its buttons.
     @objc private func doubleTapped(_ g: UITapGestureRecognizer) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        model.showBubble(at: g.location(in: view))
+    }
+
+    /// The old double-tap zoom: zoom in on the point, or back out if already zoomed.
+    func zoom(at point: CGPoint) {
         guard let scroll = model.currentTab?.webView.scrollView else { return }
         let fit = scroll.minimumZoomScale
         if scroll.zoomScale > fit * 1.05 {
@@ -89,12 +104,14 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
         }
         let target = min(scroll.maximumZoomScale, fit * 2.2)
         guard target > fit * 1.05 else { return }
-        let touch = g.location(in: scroll)
+        let touch = view.convert(point, to: scroll)
         let centre = CGPoint(x: touch.x / scroll.zoomScale, y: touch.y / scroll.zoomScale)
         let size = CGSize(width: scroll.bounds.width / target, height: scroll.bounds.height / target)
         scroll.zoom(to: CGRect(x: centre.x - size.width / 2, y: centre.y - size.height / 2,
                                width: size.width, height: size.height), animated: true)
     }
+
+    @objc private func pageScrolled() { model.hideBubble() }
 
     private weak var overviewPinch: UIPinchGestureRecognizer?
     private var pinchArmed = false
@@ -128,6 +145,10 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
             webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
+        if !scrollWatched.contains(webView) {
+            scrollWatched.add(webView)
+            webView.scrollView.panGestureRecognizer.addTarget(self, action: #selector(pageScrolled))
+        }
     }
 
     @objc private func twoFingerTap() {
