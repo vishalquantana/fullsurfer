@@ -14,6 +14,14 @@ enum BlocklistConverter {
     private static let selector = try! NSRegularExpression(
         pattern: "^([#.][A-Za-z0-9_-]+|[a-z]*\\[[a-z-]+([\\^$*]?=\"[^\"\\\\]*\")?\\])$")
 
+    /// Suffix for the compiled lists' ids: the whole VERSION line ("2026-12-22 99525" becomes
+    /// "2026-12-22-99525"), so a rebuild on the same day with new rules still recompiles.
+    static func cacheVersion(_ versionFile: String?) -> String {
+        let line = (versionFile ?? "").split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        let v = line.trimmingCharacters(in: .whitespaces).split(separator: " ").joined(separator: "-")
+        return v.isEmpty ? "0" : v
+    }
+
     static func networkRule(_ line: String) -> [String: Any]? {
         let line = line.trimmingCharacters(in: .whitespaces)
         guard line.hasPrefix("||"), !line.contains("#") else { return nil }

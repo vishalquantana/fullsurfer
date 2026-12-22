@@ -13,14 +13,17 @@ final class SiteExceptionsTests: XCTestCase {
         XCTAssertFalse(SiteExceptions.contains(["example.com"], host: nil))
     }
 
-    func testRuleListJSON() throws {
-        XCTAssertNil(SiteExceptions.ruleListJSON(hosts: []))
-        let json = try XCTUnwrap(SiteExceptions.ruleListJSON(hosts: ["a.com", "b.org"]))
-        let rules = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [[String: Any]]
-        XCTAssertEqual(rules.count, 1)
-        let trigger = rules[0]["trigger"] as! [String: Any]
-        XCTAssertEqual(trigger["url-filter"] as? String, ".*")
-        XCTAssertEqual(trigger["if-domain"] as? [String], ["*a.com", "*b.org"])
-        XCTAssertEqual((rules[0]["action"] as! [String: Any])["type"] as? String, "ignore-previous-rules")
+    // Blocking is decided per page: a page gets the block lists only when its host is not excepted.
+    func testEmptyListExceptsNothing() {
+        XCTAssertFalse(SiteExceptions.contains([], host: "example.com"))
+    }
+
+    func testPrivateOverlayAddsAndRemoves() {
+        let saved = ["a.com", "b.org"]
+        XCTAssertEqual(SiteExceptions.overlaid(saved, with: [:]), saved)
+        XCTAssertEqual(SiteExceptions.overlaid(saved, with: ["c.net": true]), ["a.com", "b.org", "c.net"])
+        XCTAssertEqual(SiteExceptions.overlaid(saved, with: ["a.com": false]), ["b.org"])
+        XCTAssertEqual(SiteExceptions.overlaid(saved, with: ["a.com": true]), saved)
+        XCTAssertEqual(SiteExceptions.overlaid([], with: ["x.com": false]), [])
     }
 }

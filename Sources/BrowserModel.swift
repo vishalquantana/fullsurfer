@@ -108,7 +108,6 @@ final class BrowserModel: NSObject, ObservableObject {
 
     private var toastWork: DispatchWorkItem?
     private var blockLists: [WKContentRuleList] = []
-    private var exceptionList: WKContentRuleList?
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     override init() {
@@ -152,8 +151,8 @@ final class BrowserModel: NSObject, ObservableObject {
             c.allowsInlineMediaPlayback = true
             c.mediaTypesRequiringUserActionForPlayback = []
             c.defaultWebpagePreferences.preferredContentMode = contentMode(for: nil)
-            addRules(to: c.userContentController)
-            installScripts(on: c.userContentController)
+            addRules(to: c.userContentController, host: nil, isPrivate: isPrivate)
+            installScripts(on: c.userContentController, isPrivate: isPrivate)
             if isPrivate {
                 if privateStore == nil { privateStore = .nonPersistent() }
                 c.websiteDataStore = privateStore!
@@ -236,7 +235,7 @@ final class BrowserModel: NSObject, ObservableObject {
         tab.webView.endEditing(true)
         tab.webView.stopLoading()
         tabs.remove(at: i)
-        if tab.isPrivate, !tabs.contains(where: \.isPrivate) { privateStore = nil }
+        if tab.isPrivate, !tabs.contains(where: \.isPrivate) { endPrivateSession() }
         try? FileManager.default.removeItem(at: Self.snapshotFile(tab.id))
         if tabs.isEmpty {
             newTab()
@@ -246,6 +245,14 @@ final class BrowserModel: NSObject, ObservableObject {
             if i < current { current -= 1 }
             save()
         }
+    }
+
+    /// The last private tab closed: wipe its data and forget anything changed in private.
+    private func endPrivateSession() {
+        privateStore?.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
+        privateStore = nil
+        privateTextSizes.removeAll()
+        privateUnblocked.removeAll()
     }
 
     func select(_ tab: Tab) {
@@ -273,16 +280,19 @@ final class BrowserModel: NSObject, ObservableObject {
 
     func goBack() {
         guard let wv = currentTab?.webView, wv.canGoBack else { return flash("No page to go back to") }
+        hideBubble()
         wv.goBack()
     }
 
     func goForward() {
         guard let wv = currentTab?.webView, wv.canGoForward else { return flash("No page to go forward to") }
+        hideBubble()
         wv.goForward()
     }
 
     func reload() {
         guard let tab = currentTab else { return }
+        hideBubble()
         if tab.webView.reload() == nil, let url = tab.pendingURL {
             tab.webView.load(URLRequest(url: url))
         }
@@ -368,17 +378,24 @@ final class BrowserModel: NSObject, ObservableObject {
 
     private static let textSizes: [Double] = [0.5, 0.67, 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2]
 
-    func textSize(for host: String?) -> Double {
+    /// Sizes and site exceptions changed in private tabs. Kept in memory on top of the saved
+    /// values, never written to disk, and dropped when the last private tab closes.
+    private var privateTextSizes: [String: Double] = [:]
+    @Published private var privateUnblocked: [String: Bool] = [:]
+
+    func textSize(for host: String?, isPrivate: Bool = false) -> Double {
         guard let host else { return 1 }
+        if isPrivate, let size = privateTextSizes[host] { return size }
         return (UserDefaults.standard.dictionary(forKey: "textSizes") as? [String: Double])?[host] ?? 1
     }
 
-    var currentTextSize: Double { textSize(for: currentTab?.url?.host) }
+    var currentTextSize: Double { textSize(for: currentTab?.url?.host, isPrivate: currentTab?.isPrivate == true) }
 
     // Scales text only and lets the page reflow. (WKWebView.pageZoom shrinks the whole
     // page instead and leaves an empty band beside it.)
     private func applyTextSize(to webView: WKWebView) {
-        let size = textSize(for: webView.url?.host)
+        let isPrivate = tabs.first { $0.webView === webView }?.isPrivate ?? false
+        let size = textSize(for: webView.url?.host, isPrivate: isPrivate)
         let value = size == 1 ? "" : "\(Int((size * 100).rounded()))%"
         webView.evaluateJavaScript("document.documentElement.style.webkitTextSizeAdjust = '\(value)'")
     }
@@ -389,9 +406,13 @@ final class BrowserModel: NSObject, ObservableObject {
         let sizes = Self.textSizes
         let nearest = sizes.indices.min { abs(sizes[$0] - currentTextSize) < abs(sizes[$1] - currentTextSize) } ?? 4
         let size = delta == 0 ? 1 : sizes[max(0, min(sizes.count - 1, nearest + delta))]
-        var saved = UserDefaults.standard.dictionary(forKey: "textSizes") as? [String: Double] ?? [:]
-        saved[host] = size == 1 ? nil : size
-        UserDefaults.standard.set(saved, forKey: "textSizes")
+        if tab.isPrivate {
+            privateTextSizes[host] = size
+        } else {
+            var saved = UserDefaults.standard.dictionary(forKey: "textSizes") as? [String: Double] ?? [:]
+            saved[host] = size == 1 ? nil : size
+            UserDefaults.standard.set(saved, forKey: "textSizes")
+        }
         for other in tabs where other.url?.host == host { applyTextSize(to: other.webView) }
         objectWillChange.send()
     }
@@ -437,7 +458,7 @@ final class BrowserModel: NSObject, ObservableObject {
     private func openInTab(_ url: URL, message: String = "Opened copied link") {
         closePanel()
         closeOverview()
-        if let existing = tabs.first(where: { $0.url?.absoluteString == url.absoluteString }) {
+        if let existing = tabs.first(where: { !$0.isPrivate && $0.url?.absoluteString == url.absoluteString }) {
             select(existing)
             return flash("Already open: \(url.host ?? "")")
         }
@@ -453,13 +474,13 @@ final class BrowserModel: NSObject, ObservableObject {
         tapKeys.toggle()
         UserDefaults.standard.set(tapKeys, forKey: "tapKeys")
         for tab in tabs {
-            installScripts(on: tab.webView.configuration.userContentController)
+            installScripts(on: tab.webView.configuration.userContentController, isPrivate: tab.isPrivate)
             tab.webView.evaluateJavaScript("window.__tapKeys = \(tapKeys)")
         }
         flash(tapKeys ? "Side taps send ← / →" : "Side taps off")
     }
 
-    private func installScripts(on controller: WKUserContentController) {
+    private func installScripts(on controller: WKUserContentController, isPrivate: Bool) {
         controller.removeAllUserScripts()
         controller.addUserScript(WKUserScript(source: "window.__tapKeys = \(tapKeys);",
                                               injectionTime: .atDocumentStart, forMainFrameOnly: false))
@@ -467,7 +488,7 @@ final class BrowserModel: NSObject, ObservableObject {
                                               injectionTime: .atDocumentStart, forMainFrameOnly: false))
         // Cookie banners: answer "reject all" for the user, except on sites where blocking is off.
         if blockAds, let consent = Self.autoconsentSource,
-           let skip = try? JSONSerialization.data(withJSONObject: unblockedHosts),
+           let skip = try? JSONSerialization.data(withJSONObject: unblocked(isPrivate: isPrivate)),
            let skipJSON = String(data: skip, encoding: .utf8) {
             let guarded = """
             (function () {
@@ -540,41 +561,37 @@ final class BrowserModel: NSObject, ObservableObject {
 
     // MARK: Ad blocking
 
-    var currentSiteUnblocked: Bool { SiteExceptions.contains(unblockedHosts, host: currentTab?.url?.host) }
+    /// Sites where blocking is off. Private tabs see the saved list with their own changes on top.
+    func unblocked(isPrivate: Bool) -> [String] {
+        isPrivate ? SiteExceptions.overlaid(unblockedHosts, with: privateUnblocked) : unblockedHosts
+    }
+
+    var currentSiteUnblocked: Bool {
+        SiteExceptions.contains(unblocked(isPrivate: currentTab?.isPrivate == true), host: currentTab?.url?.host)
+    }
 
     func toggleBlockingForCurrentSite() {
-        guard let raw = currentTab?.url?.host else { return flash("No site open") }
+        guard let tab = currentTab, let raw = tab.url?.host else { return flash("No site open") }
         let host = SiteExceptions.normalise(raw)
         let turningOff = !currentSiteUnblocked
-        if turningOff { unblockedHosts.append(host) } else { unblockedHosts.removeAll { SiteExceptions.contains([$0], host: raw) } }
-        UserDefaults.standard.set(unblockedHosts, forKey: "unblockedHosts")
-        compileExceptions { [weak self] in
-            guard let self else { return }
-            self.applyRules()
-            self.installScriptsEverywhere()
-            self.currentTab?.webView.reload()
+        if tab.isPrivate {
+            if turningOff {
+                privateUnblocked[host] = true
+            } else {
+                for h in unblocked(isPrivate: true) where SiteExceptions.contains([h], host: raw) { privateUnblocked[h] = false }
+            }
+        } else {
+            if turningOff { unblockedHosts.append(host) } else { unblockedHosts.removeAll { SiteExceptions.contains([$0], host: raw) } }
+            UserDefaults.standard.set(unblockedHosts, forKey: "unblockedHosts")
         }
+        applyRules()
+        installScriptsEverywhere()
+        tab.webView.reload()
         flash(turningOff ? "Blocking off for \(host)" : "Blocking on for \(host)")
     }
 
-    private func compileExceptions(then done: (() -> Void)? = nil) {
-        guard let json = SiteExceptions.ruleListJSON(hosts: unblockedHosts) else {
-            exceptionList = nil
-            done?()
-            return
-        }
-        WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: "exceptions", encodedContentRuleList: json
-        ) { [weak self] list, _ in
-            MainActor.assumeIsolated {
-                self?.exceptionList = list
-                done?()
-            }
-        }
-    }
-
     private func installScriptsEverywhere() {
-        for tab in tabs { installScripts(on: tab.webView.configuration.userContentController) }
+        for tab in tabs { installScripts(on: tab.webView.configuration.userContentController, isPrivate: tab.isPrivate) }
     }
 
     func toggleAds() {
@@ -586,27 +603,29 @@ final class BrowserModel: NSObject, ObservableObject {
         flash(blockAds ? "Blocking ads and trackers" : "Ad blocking off")
     }
 
-    /// Adds the bundled block lists to one controller (and, from Task 3, the site exceptions after them).
-    private func addRules(to controller: WKUserContentController) {
-        guard blockAds else { return }
+    /// WebKit runs every rule list on its own, so a site exception can't cancel the block
+    /// lists from inside another list. Instead a page on an excepted site gets no lists at all.
+    func addRules(to controller: WKUserContentController, host: String?, isPrivate: Bool) {
+        guard blockAds, !SiteExceptions.contains(unblocked(isPrivate: isPrivate), host: host) else { return }
         blockLists.forEach(controller.add)
-        if let exceptionList { controller.add(exceptionList) }
+    }
+
+    /// Sets one tab's lists for the page it is showing or about to show.
+    private func applyRules(to tab: Tab, host: String?) {
+        let controller = tab.webView.configuration.userContentController
+        controller.removeAllContentRuleLists()
+        addRules(to: controller, host: host, isPrivate: tab.isPrivate)
     }
 
     private func applyRules() {
-        for tab in tabs {
-            let controller = tab.webView.configuration.userContentController
-            controller.removeAllContentRuleLists()
-            addRules(to: controller)
-        }
+        for tab in tabs { applyRules(to: tab, host: tab.url?.host) }
     }
 
     // Bundled EasyList + EasyPrivacy. Compiled once per list version, then looked up instantly.
     private func compileAdRules() {
         let bundle = Bundle.main
-        let version = (bundle.url(forResource: "VERSION", withExtension: nil)
-            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "0")
-            .split(separator: " ").first.map(String.init) ?? "0"
+        let version = BlocklistConverter.cacheVersion(bundle.url(forResource: "VERSION", withExtension: nil)
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) })
         let files = (bundle.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
             .filter { $0.lastPathComponent.hasPrefix("blocklist-") }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -631,12 +650,12 @@ final class BrowserModel: NSObject, ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.blockLists = compiled.keys.sorted().compactMap { compiled[$0] }
-                self.compileExceptions { self.applyRules() }
+                self.applyRules()
             }
         }
-        // Old compiled versions (including the original "ads-v1") are just disk space.
+        // Old compiled versions (and the retired "ads-v1" and "exceptions" lists) are just disk space.
         store.getAvailableContentRuleListIdentifiers { ids in
-            for old in ids ?? [] where !old.hasSuffix("-\(version)") && old != "exceptions" {
+            for old in ids ?? [] where !(old.hasPrefix("blocklist-") && old.hasSuffix("-\(version)")) {
                 store.removeContentRuleList(forIdentifier: old) { _ in }
             }
         }
@@ -793,6 +812,12 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
         if navigationAction.targetFrame?.isMainFrame != false {
             preferences.preferredContentMode = contentMode(for: webView)
         }
+        // A new page in this tab: set its block lists for the site it is going to.
+        if navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url,
+           ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+           let tab = tabs.first(where: { $0.webView === webView }) {
+            applyRules(to: tab, host: url.host)
+        }
         // Phone, mail, maps and other apps' links belong to the system.
         if let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),
            !["http", "https", "about", "blob", "data", "file", "javascript"].contains(scheme) {
@@ -817,7 +842,10 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        if webView === currentTab?.webView { reader = nil }
+        if webView === currentTab?.webView {
+            reader = nil
+            hideBubble()
+        }
         if let tab = tabs.first(where: { $0.webView === webView }) {
             // The error page is a blank document; keep showing the address that failed.
             let onErrorPage = webView.url?.scheme == "about" && tab.failedURL != nil
@@ -926,9 +954,15 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
     // target=_blank and window.open land in a new tab.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        let opener = tabs.first { $0.webView === webView }
+        // The copied configuration shares the opener's controller. Block lists are set per tab,
+        // so give the new tab its own.
+        let controller = WKUserContentController()
+        addRules(to: controller, host: navigationAction.request.url?.host, isPrivate: opener?.isPrivate ?? false)
+        installScripts(on: controller, isPrivate: opener?.isPrivate ?? false)
+        configuration.userContentController = controller
         let wv = makeWebView(configuration: configuration)
         // WebKit owns the initial navigation, including POST bodies and about:blank.
-        let opener = tabs.first { $0.webView === webView }
         let tab = register(wv, isPrivate: opener?.isPrivate ?? false)
         tab.pendingURL = navigationAction.request.url
         activate(tabs.count - 1)

@@ -48,7 +48,7 @@ The plan step must check the exact bundle file and message names against the ven
 ## 3. Per-site exception
 
 - `UserDefaults["unblockedHosts"]: [String]` stores registrable-ish hosts, with a leading `www.` stripped.
-- A small extra rule list, `exceptions`, holds one rule: `{"trigger": {"url-filter": ".*", "if-domain": ["*host1", "*host2"...]}, "action": {"type": "ignore-previous-rules"}}`. It is recompiled on every toggle and added **after** the block lists. An empty set means no list.
+- Blocking is decided per tab (revised in final review: WebKit runs each rule list on its own, so an `ignore-previous-rules` list cannot cancel the block lists). Before each main-frame http(s) navigation, the tab's controller gets the block lists only if `blockAds` is on and the target host is not excepted; an excepted site gets none. Toggling updates the hosts, re-applies every tab's lists and reloads. Changes made in a private tab live in memory only, on top of the saved list.
 - The autoconsent script reads `window.__fsUnblocked`, injected per navigation from the host check, and exits early when it is set.
 - Toggling flashes "Blocking off for example.com" or "Blocking on for example.com" and reloads the tab.
 - The command panel gets the same toggle as a control next to the existing ads toggle, shown only when the global ads setting is on.
@@ -95,7 +95,7 @@ The same list goes into the README, `site/public/support.html` and the privacy p
 
 - Add a unit-test target `FullSurferTests` in `project.yml` for pure logic:
   - Blocklist line conversion (fixture lines in, JSON rules out, skipped options really skipped). The converter's core is a plain Swift file shared with the tool.
-  - Exception-list JSON for 0, 1 and n hosts.
+  - Exception host matching and the private overlay.
   - Bubble position clamping.
   - Private tabs excluded from persistence.
 - Run `xcodebuild test` on a simulator.

@@ -57,4 +57,12 @@ final class BlocklistConverterTests: XCTestCase {
         let rules = Array(repeating: ["x": 1] as [String: Any], count: 5)
         XCTAssertEqual(BlocklistConverter.chunks(rules, maxPerFile: 2).map(\.count), [2, 2, 1])
     }
+
+    func testCacheVersionUsesWholeLine() {
+        XCTAssertEqual(BlocklistConverter.cacheVersion("2026-12-22 99525\n"), "2026-12-22-99525")
+        XCTAssertNotEqual(BlocklistConverter.cacheVersion("2026-12-22 99525"),
+                          BlocklistConverter.cacheVersion("2026-12-22 99600"))
+        XCTAssertEqual(BlocklistConverter.cacheVersion(nil), "0")
+        XCTAssertEqual(BlocklistConverter.cacheVersion(""), "0")
+    }
 }
