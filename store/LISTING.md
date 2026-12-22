@@ -1,6 +1,6 @@
 # FullSurfer: App Store listing (version 1.1)
 
-Copy each field into App Store Connect > FullSurfer > Distribution > iOS App 1.0.
+Copy each field into App Store Connect > FullSurfer > Distribution > iOS App 1.1.
 
 ## App information
 - **Name:** FullSurfer
@@ -20,7 +20,7 @@ Copy each field into App Store Connect > FullSurfer > Distribution > iOS App 1.0
 ## What's New in 1.1
 Double tap for quick actions: reader mode, private tabs, and blocking on or off for one site. Much stronger ad and tracker blocking, and cookie banners are declined for you.
 
-## Version 1.0
+## Version 1.1
 - **Promotional text (max 170):** The page gets the whole screen. No toolbar, no address bar, no status bar. Tabs, search and tools live behind a two-finger tap.
 - **Description:**
 
