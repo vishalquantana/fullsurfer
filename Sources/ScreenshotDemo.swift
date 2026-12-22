@@ -7,6 +7,8 @@ import UIKit
 ///   -demo panel | tabs | reader | bubble        then open the menu, tab view, reader or bubble
 ///   -demoPrivate YES                                   also open a private tab (for the tab view)
 ///   -demoLandscape YES                                 lay out landscape, drawn turned 90° (rotate the capture back)
+///   -demoSize 951x669                                  lay out at this size in points, pinned top-left
+///                                                      (the Duo's inner display, which the simulator can't unfold to)
 extension BrowserModel {
     func runScreenshotDemo() async {
         let args = UserDefaults.standard
@@ -18,6 +20,16 @@ extension BrowserModel {
             root.transform = CGAffineTransform(rotationAngle: .pi / 2)
             root.bounds = CGRect(x: 0, y: 0, width: size.height, height: size.width)
             root.center = CGPoint(x: size.width / 2, y: size.height / 2)
+            try? await Task.sleep(for: .seconds(1))
+        }
+        var demoRect = UIScreen.main.bounds
+        if let spec = args.string(forKey: "demoSize")?.split(separator: "x").compactMap({ Double($0) }), spec.count == 2,
+           let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let window = scene.windows.first, let root = window.rootViewController?.view {
+            demoRect = CGRect(x: 0, y: 0, width: spec[0], height: spec[1])
+            window.backgroundColor = .black
+            root.bounds = demoRect
+            root.center = CGPoint(x: demoRect.midX, y: demoRect.midY)
             try? await Task.sleep(for: .seconds(1))
         }
         let urls = (args.string(forKey: "demoURLs") ?? "").split(separator: " ").compactMap { URL(string: String($0)) }
@@ -38,7 +50,7 @@ extension BrowserModel {
         case "panel": openPanel()
         case "tabs": openOverview()
         case "reader": toggleReader()
-        case "bubble": pinBubble(at: CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY))
+        case "bubble": pinBubble(at: CGPoint(x: demoRect.midX, y: demoRect.midY))
         default: break
         }
     }
