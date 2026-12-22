@@ -5,6 +5,7 @@ import UIKit
 /// two-finger gestures can't be performed:
 ///   -demoURLs "https://a.example https://b.example"   open these as the only tabs
 ///   -demo panel | tabs | reader | bubble        then open the menu, tab view, reader or bubble
+///   -demoPrivate YES                                   also open a private tab (for the tab view)
 ///   -demoLandscape YES                                 lay out landscape, drawn turned 90° (rotate the capture back)
 extension BrowserModel {
     func runScreenshotDemo() async {
@@ -29,7 +30,8 @@ extension BrowserModel {
                 select(tab)
                 try? await Task.sleep(for: .seconds(6))
             }
-            select(tabs[min(1, tabs.count - 1)])
+            if args.bool(forKey: "demoPrivate") { newPrivateTab() }
+            else { select(tabs[min(1, tabs.count - 1)]) }
             try? await Task.sleep(for: .seconds(2))
         }
         switch args.string(forKey: "demo") {
