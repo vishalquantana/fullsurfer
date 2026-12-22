@@ -21,14 +21,6 @@ struct ActionBubble: View {
         return n * Self.buttonWidth + (n - 1) * Self.spacing + 2 * Self.inset
     }
 
-    /// Grow out of the finger: the tap point relative to the capsule's own frame.
-    private func anchor(centre: CGPoint) -> UnitPoint {
-        let h = BubbleLayout.size.height
-        let x = (tap.x - (centre.x - width / 2)) / width
-        let y = (tap.y - (centre.y - h / 2)) / h
-        return UnitPoint(x: min(max(x, 0), 1), y: min(max(y, 0), 1))
-    }
-
     var body: some View {
         let centre = BubbleLayout.centre(tap: tap, in: bounds)
         HStack(spacing: Self.spacing) {
@@ -51,8 +43,10 @@ struct ActionBubble: View {
         .contentShape(Capsule())
         .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
         .position(centre)
+        // After .position the view fills the screen, so the anchor is the tap point in screen terms.
         .transition(reduceMotion ? .opacity
-                    : .scale(scale: 0.6, anchor: anchor(centre: centre)).combined(with: .opacity))
+                    : .scale(scale: 0.6, anchor: UnitPoint(x: tap.x / max(bounds.width, 1),
+                                                             y: tap.y / max(bounds.height, 1))).combined(with: .opacity))
     }
 
     private func action(_ symbol: String, _ title: String, run: @escaping () -> Void) -> some View {

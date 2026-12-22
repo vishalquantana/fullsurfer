@@ -190,11 +190,6 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer,
-                           shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
-        false
-    }
-
-    func gestureRecognizer(_ g: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         if g === dismissTap || other === dismissTap { return true }
         // The overview pinch only watches; it never takes zoom away from the page.
