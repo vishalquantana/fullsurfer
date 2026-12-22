@@ -394,7 +394,26 @@ final class BrowserModel: NSObject, ObservableObject {
                                               injectionTime: .atDocumentStart, forMainFrameOnly: false))
         controller.addUserScript(WKUserScript(source: Self.tapKeysScript,
                                               injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        // Cookie banners: answer "reject all" for the user, except on sites where blocking is off.
+        if blockAds, let consent = Self.autoconsentSource,
+           let skip = try? JSONSerialization.data(withJSONObject: unblockedHosts),
+           let skipJSON = String(data: skip, encoding: .utf8) {
+            let guarded = """
+            (function () {
+              var skip = \(skipJSON);
+              var h = location.hostname.toLowerCase().replace(/^www\\./, '');
+              if (skip.some(function (d) { return h === d || h.endsWith('.' + d); })) return;
+              \(consent)
+            })();
+            """
+            controller.addUserScript(WKUserScript(source: guarded, injectionTime: .atDocumentStart,
+                                                  forMainFrameOnly: false))
+        }
     }
+
+    private static let autoconsentSource: String? = Bundle.main
+        .url(forResource: "autoconsent.standalone", withExtension: "js")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
 
     /// Sends a left or right arrow key press to the current page (used by the watch remote).
     func pressArrow(right: Bool) {
@@ -483,6 +502,7 @@ final class BrowserModel: NSObject, ObservableObject {
         blockAds.toggle()
         UserDefaults.standard.set(blockAds, forKey: "blockAds")
         applyRules()
+        installScriptsEverywhere()
         currentTab?.webView.reload()
         flash(blockAds ? "Blocking ads and trackers" : "Ad blocking off")
     }
