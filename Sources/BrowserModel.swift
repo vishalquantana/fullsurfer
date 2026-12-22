@@ -12,19 +12,6 @@ enum SiteMode: String {
     case auto, mobile, desktop
 }
 
-/// A short built-in list of the largest ad and tracking networks.
-enum AdDomains {
-    static let all = [
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
-        "googletagservices.com", "adservice.google.com", "amazon-adsystem.com", "adnxs.com",
-        "adsrvr.org", "taboola.com", "outbrain.com", "criteo.com", "criteo.net",
-        "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com", "moatads.com",
-        "scorecardresearch.com", "quantserve.com", "adform.net", "smartadserver.com",
-        "media.net", "bidswitch.net", "3lift.com", "sharethrough.com", "teads.tv",
-        "zedo.com", "advertising.com", "adroll.com", "mathtag.com", "serving-sys.com",
-    ]
-}
-
 @MainActor
 final class Tab: Identifiable {
     let id: UUID
@@ -103,7 +90,7 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var openCopiedLinks = UserDefaults.standard.object(forKey: "openCopiedLinks") as? Bool ?? true
 
     private var toastWork: DispatchWorkItem?
-    private var adRules: WKContentRuleList?
+    private var blockLists: [WKContentRuleList] = []
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     override init() {
@@ -144,7 +131,7 @@ final class BrowserModel: NSObject, ObservableObject {
             c.allowsInlineMediaPlayback = true
             c.mediaTypesRequiringUserActionForPlayback = []
             c.defaultWebpagePreferences.preferredContentMode = contentMode(for: nil)
-            if blockAds, let adRules { c.userContentController.add(adRules) }
+            addRules(to: c.userContentController)
             installScripts(on: c.userContentController)
             return c
         }()
@@ -456,35 +443,62 @@ final class BrowserModel: NSObject, ObservableObject {
     func toggleAds() {
         blockAds.toggle()
         UserDefaults.standard.set(blockAds, forKey: "blockAds")
-        applyAdRules()
+        applyRules()
         currentTab?.webView.reload()
         flash(blockAds ? "Blocking ads and trackers" : "Ad blocking off")
     }
 
-    private func applyAdRules() {
-        guard let adRules else { return }
+    /// Adds the bundled block lists to one controller (and, from Task 3, the site exceptions after them).
+    private func addRules(to controller: WKUserContentController) {
+        guard blockAds else { return }
+        blockLists.forEach(controller.add)
+    }
+
+    private func applyRules() {
         for tab in tabs {
             let controller = tab.webView.configuration.userContentController
-            controller.remove(adRules)
-            if blockAds { controller.add(adRules) }
+            controller.removeAllContentRuleLists()
+            addRules(to: controller)
         }
     }
 
+    // Bundled EasyList + EasyPrivacy. Compiled once per list version, then looked up instantly.
     private func compileAdRules() {
-        // Third-party requests only, so visiting one of these sites directly still works.
-        let rules = AdDomains.all.map { domain -> [String: Any] in
-            let pattern = "^https?://([^/]+\\.)?" + domain.replacingOccurrences(of: ".", with: "\\.") + "[/:]"
-            return ["trigger": ["url-filter": pattern, "load-type": ["third-party"]],
-                    "action": ["type": "block"]]
+        let bundle = Bundle.main
+        let version = (bundle.url(forResource: "VERSION", withExtension: nil)
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "0")
+            .split(separator: " ").first.map(String.init) ?? "0"
+        let files = (bundle.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("blocklist-") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let store = WKContentRuleListStore.default()!
+        var compiled: [Int: WKContentRuleList] = [:]
+        let group = DispatchGroup()
+        for (i, file) in files.enumerated() {
+            let id = "\(file.deletingPathExtension().lastPathComponent)-\(version)"
+            group.enter()
+            store.lookUpContentRuleList(forIdentifier: id) { found, _ in
+                if let found {
+                    DispatchQueue.main.async { compiled[i] = found; group.leave() }
+                    return
+                }
+                let json = (try? String(contentsOf: file, encoding: .utf8)) ?? "[]"
+                store.compileContentRuleList(forIdentifier: id, encodedContentRuleList: json) { list, _ in
+                    DispatchQueue.main.async { if let list { compiled[i] = list }; group.leave() }
+                }
+            }
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: rules),
-              let json = String(data: data, encoding: .utf8) else { return }
-        WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: "ads-v1", encodedContentRuleList: json
-        ) { [weak self] list, _ in
+        group.notify(queue: .main) { [weak self] in
             MainActor.assumeIsolated {
-                self?.adRules = list
-                self?.applyAdRules()
+                guard let self else { return }
+                self.blockLists = compiled.keys.sorted().compactMap { compiled[$0] }
+                self.applyRules()
+            }
+        }
+        // Old compiled versions (including the original "ads-v1") are just disk space.
+        store.getAvailableContentRuleListIdentifiers { ids in
+            for old in ids ?? [] where !old.hasSuffix("-\(version)") && old != "exceptions" {
+                store.removeContentRuleList(forIdentifier: old) { _ in }
             }
         }
     }
