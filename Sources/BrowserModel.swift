@@ -86,11 +86,13 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var toast: String?
     @Published var siteMode = SiteMode(rawValue: UserDefaults.standard.string(forKey: "siteMode") ?? "") ?? .auto
     @Published var blockAds = UserDefaults.standard.object(forKey: "blockAds") as? Bool ?? true
+    @Published var unblockedHosts = UserDefaults.standard.stringArray(forKey: "unblockedHosts") ?? []
     @Published var tapKeys = UserDefaults.standard.bool(forKey: "tapKeys")
     @Published var openCopiedLinks = UserDefaults.standard.object(forKey: "openCopiedLinks") as? Bool ?? true
 
     private var toastWork: DispatchWorkItem?
     private var blockLists: [WKContentRuleList] = []
+    private var exceptionList: WKContentRuleList?
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     override init() {
@@ -440,6 +442,43 @@ final class BrowserModel: NSObject, ObservableObject {
 
     // MARK: Ad blocking
 
+    var currentSiteUnblocked: Bool { SiteExceptions.contains(unblockedHosts, host: currentTab?.url?.host) }
+
+    func toggleBlockingForCurrentSite() {
+        guard let raw = currentTab?.url?.host else { return flash("No site open") }
+        let host = SiteExceptions.normalise(raw)
+        let turningOff = !currentSiteUnblocked
+        if turningOff { unblockedHosts.append(host) } else { unblockedHosts.removeAll { SiteExceptions.contains([$0], host: raw) } }
+        UserDefaults.standard.set(unblockedHosts, forKey: "unblockedHosts")
+        compileExceptions { [weak self] in
+            guard let self else { return }
+            self.applyRules()
+            self.installScriptsEverywhere()
+            self.currentTab?.webView.reload()
+        }
+        flash(turningOff ? "Blocking off for \(host)" : "Blocking on for \(host)")
+    }
+
+    private func compileExceptions(then done: (() -> Void)? = nil) {
+        guard let json = SiteExceptions.ruleListJSON(hosts: unblockedHosts) else {
+            exceptionList = nil
+            done?()
+            return
+        }
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "exceptions", encodedContentRuleList: json
+        ) { [weak self] list, _ in
+            MainActor.assumeIsolated {
+                self?.exceptionList = list
+                done?()
+            }
+        }
+    }
+
+    private func installScriptsEverywhere() {
+        for tab in tabs { installScripts(on: tab.webView.configuration.userContentController) }
+    }
+
     func toggleAds() {
         blockAds.toggle()
         UserDefaults.standard.set(blockAds, forKey: "blockAds")
@@ -452,6 +491,7 @@ final class BrowserModel: NSObject, ObservableObject {
     private func addRules(to controller: WKUserContentController) {
         guard blockAds else { return }
         blockLists.forEach(controller.add)
+        if let exceptionList { controller.add(exceptionList) }
     }
 
     private func applyRules() {
@@ -492,7 +532,7 @@ final class BrowserModel: NSObject, ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.blockLists = compiled.keys.sorted().compactMap { compiled[$0] }
-                self.applyRules()
+                self.compileExceptions { self.applyRules() }
             }
         }
         // Old compiled versions (including the original "ads-v1") are just disk space.

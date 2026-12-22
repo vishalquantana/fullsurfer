@@ -104,6 +104,11 @@ struct CommandPanel: View {
         HStack(spacing: 0) {
             control(siteModeSymbol) { model.cycleSiteMode() }
             control(model.blockAds ? "shield.lefthalf.filled" : "shield.slash") { model.toggleAds() }
+            if model.blockAds {
+                control(model.currentSiteUnblocked ? "shield.slash" : "checkmark.shield") {
+                    model.toggleBlockingForCurrentSite()
+                }
+            }
             control(model.tapKeys ? "arrow.left.and.right.square.fill" : "arrow.left.and.right.square") {
                 model.toggleTapKeys()
             }
