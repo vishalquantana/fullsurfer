@@ -7,6 +7,7 @@ import UIKit
 ///   -demo panel | tabs | reader | bubble        then open the menu, tab view, reader or bubble
 ///   -demoPrivate YES                                   also open a private tab (for the tab view)
 ///   -demoLandscape YES                                 lay out landscape, drawn turned 90° (rotate the capture back)
+///   -demoScroll 700                                    scroll the shown page down this many points first
 ///   -demoSize 951x669                                  lay out at this size in points, pinned top-left
 ///                                                      (the Duo's inner display, which the simulator can't unfold to)
 extension BrowserModel {
@@ -45,6 +46,11 @@ extension BrowserModel {
             if args.bool(forKey: "demoPrivate") { newPrivateTab() }
             else { select(tabs[min(1, tabs.count - 1)]) }
             try? await Task.sleep(for: .seconds(2))
+        }
+        let scrollBy = args.double(forKey: "demoScroll")
+        if scrollBy > 0, let wv = currentTab?.webView {
+            wv.scrollView.setContentOffset(CGPoint(x: 0, y: scrollBy), animated: false)
+            try? await Task.sleep(for: .seconds(1))
         }
         switch args.string(forKey: "demo") {
         case "panel": openPanel()
