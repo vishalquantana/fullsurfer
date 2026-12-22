@@ -4,6 +4,7 @@ import WebKit
 struct CommandPanel: View {
     @EnvironmentObject var model: BrowserModel
     @State private var address = ""
+    @State private var showCredits = false
     @State private var editingNewTab: UUID?
     @State private var contentHeight: CGFloat?
     @FocusState private var addressFocused: Bool
@@ -59,6 +60,11 @@ struct CommandPanel: View {
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.45))
                 .multilineTextAlignment(.center)
+
+            Button("Open-source credits") { showCredits = true }
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.white.opacity(0.5))
+                .sheet(isPresented: $showCredits) { CreditsSheet() }
         }
         .padding(16)
     }

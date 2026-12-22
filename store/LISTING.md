@@ -1,4 +1,4 @@
-# FullSurfer: App Store listing (version 1.0)
+# FullSurfer: App Store listing (version 1.1)
 
 Copy each field into App Store Connect > FullSurfer > Distribution > iOS App 1.0.
 
@@ -17,6 +17,9 @@ Copy each field into App Store Connect > FullSurfer > Distribution > iOS App 1.0
 ## Pricing and availability
 - **Price:** Free. **Availability:** all countries and regions.
 
+## What's New in 1.1
+Double tap for quick actions: reader mode, private tabs, and blocking on or off for one site. Much stronger ad and tracker blocking, and cookie banners are declined for you.
+
 ## Version 1.0
 - **Promotional text (max 170):** The page gets the whole screen. No toolbar, no address bar, no status bar. Tabs, search and tools live behind a two-finger tap.
 - **Description:**
@@ -28,14 +31,17 @@ Everything else lives behind a few gestures:
 • Two-finger swipe left or right switches tabs
 • Two-finger swipe down reloads
 • Pinch in to see all your tabs on a curved wall of live previews
-• Double tap to zoom in, double tap again to zoom out
+• Double tap for quick actions: reader mode, private tab, blocking for this site, zoom
 • Swipe in from the left or right edge to go back or forward
 
 Made for reading and presenting:
 • Desktop sites automatically on the big screen, mobile sites on the small one
 • Text size per site, remembered for next time
 • Side taps as arrow keys, for presenting web slide decks to clients
-• Built-in blocking of the largest ad and tracking networks
+• Ad, tracker and cookie-banner blocking, with lists built into the app. Cookie banners are declined for you
+• Blocking off for one site: double tap, then Allow here
+• Private tabs that clear their cookies and data when the last one closes
+• Reader mode: just the words and pictures
 • Copy a link anywhere, switch to FullSurfer, and it opens in a new tab
 • Find in page, share, downloads, and tabs that come back after a restart
 
@@ -45,7 +51,7 @@ FullSurfer collects nothing about you. It has no account, no analytics and no ad
 - **Support URL:** https://fullsurfer.quantana.app/support
 - **Marketing URL:** https://fullsurfer.quantana.app
 - **Screenshots (6.9-inch iPhone):** `store/screenshots/iphone-6.9/` in this order: 1-full-screen, 2-curved-tabs, 3-menu, 4-gestures. App Store Connect scales them for smaller iPhones.
-- **Build:** 1.0 (3)
+- **Build:** 1.1 (5)
 
 ## App Review information
 - **Sign-in required:** No.

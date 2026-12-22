@@ -14,7 +14,7 @@ One-finger touches always go to the page, so sites behave as they do in any brow
 | Two-finger swipe left / right | Next / previous tab |
 | Two-finger swipe down | Reload |
 | Pinch in on a fully zoomed-out page | Open the curved tab view |
-| Double tap | Zoom in on that spot; double tap again to zoom back out |
+| Double tap | Quick actions: reader, private tab, blocking for this site, zoom |
 | One-finger swipe from the left / right edge | Back / forward |
 | Tap the small dot, bottom-right | Open the command panel (fallback if a page swallows the gestures) |
 
@@ -26,7 +26,10 @@ The bottom-edge and top-edge swipes are left to iOS (Home, Split View, Control C
 - **Text size per site.** Make a site's text smaller or larger from the command panel; the choice is remembered for that site.
 - **Auto desktop sites.** Asks for the desktop site when the page is 600pt or wider (the Duo's inner display) and the mobile site otherwise. Can be forced to desktop or mobile. Applies on the next page load.
 - **Side taps as arrow keys.** For presenting slides and demos: a tap in the left or right fifth of the page that lands on nothing interactive sends a left or right arrow key press. Off by default.
-- **Ad and tracker blocking.** A short built-in list of the largest ad and tracking networks, applied to third-party requests. It is a starting point, not a full blocker.
+- **Ad, tracker and cookie-banner blocking.** EasyList and EasyPrivacy rules, bundled with the app and run by WebKit on the device. Cookie banners are declined for you (DuckDuckGo autoconsent). Nothing is downloaded at runtime. Regenerate the lists with `swiftc -O Tools/blocklists/main.swift Sources/Core/BlocklistConverter.swift -o /tmp/fs-blocklists && /tmp/fs-blocklists`.
+- **Blocking off for one site.** Double tap, then Allow here, if a site breaks.
+- **Private tabs.** Double tap, then Private, or long-press + in the menu. Cookies and storage are cleared when the last private tab closes. Private tabs are never saved.
+- **Reader mode.** Double tap, then Reader. Just the words and pictures.
 - **Copied links open by themselves.** Copy a link in any other app, switch to FullSurfer, and it opens in a new tab (or switches to the tab already showing it). iOS asks before an app reads the clipboard; choose **Allow** under Settings > Apps > FullSurfer > Paste from Other Apps to stop the prompt. Can be turned off in the menu.
 - **Open from the share sheet.** In Safari or any other app, tap Share, then FullSurfer, and the page opens in a new tab.
 - **Apple Watch remote.** Big ← / → buttons send arrow keys to the page (for slides), plus previous tab, next tab and reload. FullSurfer needs to be open on the phone.
@@ -71,6 +74,12 @@ You need a Mac with Xcode 27 or later, [XcodeGen](https://github.com/yonaskolb/X
 - `Sources/WebContainer.swift`: hosts the web view and the two-finger gestures
 - `Sources/CommandPanel.swift`: the command panel
 - `Sources/TabOverview.swift`: the curved tab view
+
+## Credits
+
+- [EasyList and EasyPrivacy](https://easylist.to): ad and tracker lists. CC BY-SA 3.0.
+- [DuckDuckGo autoconsent](https://github.com/duckduckgo/autoconsent): declines cookie banners. MPL 2.0.
+- [Mozilla Readability](https://github.com/mozilla/readability): reader mode. Apache 2.0.
 
 ## License
 
