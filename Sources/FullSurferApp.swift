@@ -106,5 +106,6 @@ struct BrowserScreen: View {
 
 enum Theme {
     static let rust = Color(red: 0.76, green: 0.36, blue: 0.20)
+    static let privatePurple = Color(red: 0.58, green: 0.42, blue: 0.95)
     static let navy = Color(red: 0.07, green: 0.11, blue: 0.20)
 }

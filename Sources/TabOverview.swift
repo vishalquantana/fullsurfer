@@ -89,7 +89,18 @@ private struct TabCard: View {
             face
                 .frame(width: width, height: height)
                 .clipShape(shape)
-                .overlay(shape.stroke(active ? Theme.rust : .white.opacity(0.16), lineWidth: active ? 2 : 1))
+                .overlay(shape.stroke(active ? Theme.rust : tab.isPrivate ? Theme.privatePurple : .white.opacity(0.16),
+                                      lineWidth: active || tab.isPrivate ? 2 : 1))
+                .overlay(alignment: .topLeading) {
+                    if tab.isPrivate {
+                        Image(systemName: "eye.slash")
+                            .font(.system(size: 12, weight: .bold))
+                            .frame(width: 30, height: 30)
+                            .background(Theme.privatePurple.opacity(0.85), in: Circle())
+                            .foregroundStyle(.white)
+                            .padding(8)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     Button { withAnimation(.spring(response: 0.3)) { model.closeTab(tab) } } label: {
                         Image(systemName: "xmark")

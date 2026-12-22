@@ -65,7 +65,14 @@ struct CommandPanel: View {
 
     private var addressBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: "globe").foregroundStyle(.white.opacity(0.5))
+            if model.currentTab?.isPrivate == true {
+                Label("Private", systemImage: "eye.slash")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.privatePurple)
+                    .labelStyle(.titleAndIcon)
+            } else {
+                Image(systemName: "globe").foregroundStyle(.white.opacity(0.5))
+            }
             TextField("Search or enter address", text: $address)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -95,6 +102,9 @@ struct CommandPanel: View {
                 editingNewTab = model.currentTab?.id
                 address = ""
                 addressFocused = true
+            }
+            .contextMenu {
+                Button("New private tab", systemImage: "eye.slash") { model.newPrivateTab(); model.closePanel() }
             }
             control("square.on.square") { model.openOverview() }
         }
@@ -202,7 +212,7 @@ struct CommandPanel: View {
                         .padding(.leading, 12)
                         .padding(.trailing, 4)
                         .frame(height: 36)
-                        .background(.white.opacity(active ? 0.18 : 0.06), in: Capsule())
+                        .background((tab.isPrivate ? Theme.privatePurple : .white).opacity(active ? 0.24 : 0.1), in: Capsule())
                         .overlay(Capsule().stroke(active ? Theme.rust : .clear, lineWidth: 1))
                         .foregroundStyle(.white)
                     }

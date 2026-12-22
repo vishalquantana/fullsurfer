@@ -16,6 +16,7 @@ enum SiteMode: String {
 final class Tab: Identifiable {
     let id: UUID
     let webView: WKWebView
+    let isPrivate: Bool
     var observers: [NSKeyValueObservation] = []
 
     var deferredURL: URL?
@@ -28,9 +29,10 @@ final class Tab: Identifiable {
 
     var url: URL? { deferredURL ?? pendingURL ?? webView.url }
 
-    init(webView: WKWebView, id: UUID = UUID()) {
+    init(webView: WKWebView, id: UUID = UUID(), isPrivate: Bool = false) {
         self.webView = webView
         self.id = id
+        self.isPrivate = isPrivate
     }
 
     var title: String {
@@ -127,7 +129,10 @@ final class BrowserModel: NSObject, ObservableObject {
 
     // MARK: Tabs
 
-    private func makeWebView(configuration: WKWebViewConfiguration? = nil) -> WKWebView {
+    // Shared by every private tab; dropped when the last one closes, so the next starts clean.
+    private var privateStore: WKWebsiteDataStore?
+
+    private func makeWebView(configuration: WKWebViewConfiguration? = nil, isPrivate: Bool = false) -> WKWebView {
         let config = configuration ?? {
             let c = WKWebViewConfiguration()
             c.allowsInlineMediaPlayback = true
@@ -135,6 +140,10 @@ final class BrowserModel: NSObject, ObservableObject {
             c.defaultWebpagePreferences.preferredContentMode = contentMode(for: nil)
             addRules(to: c.userContentController)
             installScripts(on: c.userContentController)
+            if isPrivate {
+                if privateStore == nil { privateStore = .nonPersistent() }
+                c.websiteDataStore = privateStore!
+            }
             return c
         }()
         // Let every page zoom, including ones that ask the browser to lock the scale.
@@ -153,8 +162,8 @@ final class BrowserModel: NSObject, ObservableObject {
         return wv
     }
 
-    private func register(_ wv: WKWebView, id: UUID = UUID()) -> Tab {
-        let tab = Tab(webView: wv, id: id)
+    private func register(_ wv: WKWebView, id: UUID = UUID(), isPrivate: Bool = false) -> Tab {
+        let tab = Tab(webView: wv, id: id, isPrivate: isPrivate)
         tab.observers = [
             wv.observe(\.estimatedProgress) { [weak self] _, _ in self?.refresh() },
             wv.observe(\.isLoading) { [weak self] _, _ in self?.refresh() },
@@ -168,6 +177,7 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     private func activate(_ index: Int) {
+        let previousIndex = current
         if current != index {
             currentTab?.webView.endEditing(true)
             snapshot(currentTab)
@@ -183,6 +193,7 @@ final class BrowserModel: NSObject, ObservableObject {
             tab.webView.reload()
         }
         tab.needsReload = false
+        if tab.isPrivate, index != previousIndex { flash("Private tab") }
         refresh()
         save()
     }
@@ -191,6 +202,13 @@ final class BrowserModel: NSObject, ObservableObject {
         let tab = register(makeWebView())
         tab.deferredURL = Self.home
         activate(tabs.count - 1)
+    }
+
+    func newPrivateTab() {
+        let tab = register(makeWebView(isPrivate: true), isPrivate: true)
+        tab.deferredURL = Self.home
+        activate(tabs.count - 1)
+        flash("Private tab")
     }
 
     func closeTab(_ tab: Tab) {
@@ -202,6 +220,7 @@ final class BrowserModel: NSObject, ObservableObject {
         tab.webView.endEditing(true)
         tab.webView.stopLoading()
         tabs.remove(at: i)
+        if tab.isPrivate, !tabs.contains(where: \.isPrivate) { privateStore = nil }
         try? FileManager.default.removeItem(at: Self.snapshotFile(tab.id))
         if tabs.isEmpty {
             newTab()
@@ -626,11 +645,13 @@ final class BrowserModel: NSObject, ObservableObject {
             MainActor.assumeIsolated {
                 if let image {
                     tab.snapshot = image
-                    let file = Self.snapshotFile(tab.id)
-                    DispatchQueue.global(qos: .utility).async {
-                        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-                                                                 withIntermediateDirectories: true)
-                        try? image.jpegData(compressionQuality: 0.7)?.write(to: file, options: .atomic)
+                    if !tab.isPrivate {
+                        let file = Self.snapshotFile(tab.id)
+                        DispatchQueue.global(qos: .utility).async {
+                            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                                     withIntermediateDirectories: true)
+                            try? image.jpegData(compressionQuality: 0.7)?.write(to: file, options: .atomic)
+                        }
                     }
                 }
                 self?.objectWillChange.send()
@@ -661,14 +682,17 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     func save() {
-        let urls = tabs.map { tab -> String in
-            guard let url = tab.url, let scheme = url.scheme?.lowercased(),
-                  scheme == "https" || scheme == "http" else { return "" }
-            return url.absoluteString
+        let entries = tabs.map { tab -> TabPersistence.Entry in
+            var url = ""
+            if let u = tab.url, let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http" {
+                url = u.absoluteString
+            }
+            return .init(url: url, id: tab.id.uuidString, isPrivate: tab.isPrivate)
         }
-        UserDefaults.standard.set(urls, forKey: "tabs")
-        UserDefaults.standard.set(tabs.map(\.id.uuidString), forKey: "tabIDs")
-        UserDefaults.standard.set(current, forKey: "current")
+        let out = TabPersistence.saved(entries, current: current)
+        UserDefaults.standard.set(out.urls, forKey: "tabs")
+        UserDefaults.standard.set(out.ids, forKey: "tabIDs")
+        UserDefaults.standard.set(out.current, forKey: "current")
     }
 }
 
@@ -813,7 +837,8 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         let wv = makeWebView(configuration: configuration)
         // WebKit owns the initial navigation, including POST bodies and about:blank.
-        let tab = register(wv)
+        let opener = tabs.first { $0.webView === webView }
+        let tab = register(wv, isPrivate: opener?.isPrivate ?? false)
         tab.pendingURL = navigationAction.request.url
         activate(tabs.count - 1)
         flash("Opened in new tab")
