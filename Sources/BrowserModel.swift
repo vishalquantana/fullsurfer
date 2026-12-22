@@ -339,7 +339,7 @@ final class BrowserModel: NSObject, ObservableObject {
         """
         tab.webView.evaluateJavaScript(script) { [weak self] result, _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, self.currentTab === tab, tab.url == url else { return }
                 guard let dict = result as? [String: Any], let html = dict["html"] as? String else {
                     return self.flash("No article on this page")
                 }
