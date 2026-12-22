@@ -35,6 +35,7 @@ extension BrowserModel {
         switch args.string(forKey: "demo") {
         case "panel": openPanel()
         case "tabs": openOverview()
+        case "reader": toggleReader()
         default: break
         }
     }

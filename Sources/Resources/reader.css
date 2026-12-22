@@ -1,0 +1,14 @@
+:root { color-scheme: light dark; --bg: #f6f2ea; --ink: #1d2433; --muted: #5b6478; --link: #a8432d; }
+@media (prefers-color-scheme: dark) { :root { --bg: #11151f; --ink: #e9e5dc; --muted: #9aa3b5; --link: #e0896f; } }
+html { -webkit-text-size-adjust: var(--fs-text, 100%); }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 20px/1.65 ui-serif, "New York", Georgia, serif; }
+main { max-width: 66ch; margin: 0 auto; padding: 56px 24px 96px; }
+h1 { font: 700 1.6em/1.2 ui-serif, Georgia, serif; margin: 0 0 .4em; }
+.byline { color: var(--muted); font: 15px/1.4 -apple-system, sans-serif; margin: 0 0 2em; }
+img, video, figure { max-width: 100%; height: auto; border-radius: 8px; }
+figure { margin: 1.5em 0; }
+figcaption { color: var(--muted); font: 14px/1.4 -apple-system, sans-serif; }
+a { color: var(--link); }
+pre, code { font: 15px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+blockquote { margin: 1.2em 0; padding-left: 1em; border-left: 3px solid var(--muted); color: var(--muted); }

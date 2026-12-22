@@ -41,6 +41,13 @@ final class Tab: Identifiable {
     }
 }
 
+struct ReaderArticle: Equatable {
+    let title: String
+    let byline: String?
+    let html: String
+    let url: URL
+}
+
 @MainActor
 final class BrowserModel: NSObject, ObservableObject {
     // Set per build via HOME_HOST in Config.xcconfig / Local.xcconfig.
@@ -82,6 +89,7 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var tabs: [Tab] = []
     @Published var current = 0
     @Published var panelOpen = false
+    @Published var reader: ReaderArticle?
     @Published var overviewOpen = false
     @Published var isLoading = false
     @Published var progress: Double = 0
@@ -183,6 +191,7 @@ final class BrowserModel: NSObject, ObservableObject {
             snapshot(currentTab)
         }
         current = index
+        reader = nil
         let tab = tabs[index]
         // Restore background pages only when visited.
         if let url = tab.deferredURL {
@@ -312,11 +321,47 @@ final class BrowserModel: NSObject, ObservableObject {
         }
     }
 
+    // MARK: Reader
+
+    private static let readabilitySource: String? = Bundle.main
+        .url(forResource: "Readability", withExtension: "js")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+    func toggleReader() {
+        if reader != nil { return closeReader() }
+        guard let tab = currentTab, let url = tab.url, let source = Self.readabilitySource else { return }
+        let script = source + """
+        ;(function () {
+          var a = new Readability(document.cloneNode(true)).parse();
+          if (!a || !a.textContent || a.textContent.length < 500) return null;
+          return { title: a.title || document.title, byline: a.byline || a.siteName || '', html: a.content };
+        })();
+        """
+        tab.webView.evaluateJavaScript(script) { [weak self] result, _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                guard let dict = result as? [String: Any], let html = dict["html"] as? String else {
+                    return self.flash("No article on this page")
+                }
+                let byline = (dict["byline"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                self.reader = ReaderArticle(title: dict["title"] as? String ?? "", byline: byline, html: html, url: url)
+            }
+        }
+    }
+
+    func closeReader() { reader = nil }
+
+    /// A link tapped in reader view opens in the tab behind it.
+    func openFromReader(_ url: URL) {
+        reader = nil
+        go(url.absoluteString)
+    }
+
     // MARK: Text size (remembered per site)
 
     private static let textSizes: [Double] = [0.5, 0.67, 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2]
 
-    private func textSize(for host: String?) -> Double {
+    func textSize(for host: String?) -> Double {
         guard let host else { return 1 }
         return (UserDefaults.standard.dictionary(forKey: "textSizes") as? [String: Double])?[host] ?? 1
     }
@@ -727,6 +772,7 @@ extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if webView === currentTab?.webView { reader = nil }
         if let tab = tabs.first(where: { $0.webView === webView }) {
             // The error page is a blank document; keep showing the address that failed.
             let onErrorPage = webView.url?.scheme == "about" && tab.failedURL != nil

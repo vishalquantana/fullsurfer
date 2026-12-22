@@ -27,6 +27,13 @@ struct BrowserScreen: View {
                 .ignoresSafeArea(.container)
                 .allowsHitTesting(!model.panelOpen && !model.overviewOpen)
 
+            if let article = model.reader {
+                ReaderView(article: article)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                    .allowsHitTesting(!model.panelOpen)
+            }
+
             // Thin load progress line along the very top edge.
             if model.isLoading {
                 VStack {
@@ -90,6 +97,7 @@ struct BrowserScreen: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.86), value: model.panelOpen)
         .animation(.spring(response: 0.35, dampingFraction: 0.88), value: model.overviewOpen)
         .animation(.easeOut(duration: 0.2), value: model.toast)
+        .animation(.easeOut(duration: 0.2), value: model.reader)
         .animation(.easeOut(duration: 0.25), value: seenGestureHint)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
