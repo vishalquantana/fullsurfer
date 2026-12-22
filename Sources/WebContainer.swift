@@ -202,7 +202,7 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
 
 /// A swipe needs both fingers moving together. A moving pinch can have the same
 /// centre velocity as a swipe, so check the displacement of each finger.
-private final class TwoFingerSwipe: UIGestureRecognizer {
+final class TwoFingerSwipe: UIGestureRecognizer {
     private var starts: [UITouch: CGPoint] = [:]
     private var startTime: TimeInterval = 0
     private(set) var direction: UISwipeGestureRecognizer.Direction = []

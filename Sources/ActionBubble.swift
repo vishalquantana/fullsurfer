@@ -24,7 +24,7 @@ struct ActionBubble: View {
     var body: some View {
         let centre = BubbleLayout.centre(tap: tap, in: bounds)
         HStack(spacing: Self.spacing) {
-            action(model.reader == nil ? "text.page" : "text.page.slash",
+            action(model.reader == nil ? "doc.plaintext" : "xmark.circle",
                    model.reader == nil ? "Reader" : "Close") { model.toggleReader() }
             action("eye.slash", model.currentTab?.isPrivate == true ? "New private" : "Private") { model.newPrivateTab() }
             if showsBlocking {
