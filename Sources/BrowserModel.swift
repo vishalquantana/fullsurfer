@@ -401,7 +401,15 @@ final class BrowserModel: NSObject, ObservableObject {
             let guarded = """
             (function () {
               var skip = \(skipJSON);
-              var h = location.hostname.toLowerCase().replace(/^www\\./, '');
+              var h = location.hostname;
+              try {
+                if (window.top !== window) {
+                  var ao = location.ancestorOrigins;
+                  if (ao && ao.length) h = new URL(ao[ao.length - 1]).hostname;
+                  else if (document.referrer) h = new URL(document.referrer).hostname;
+                }
+              } catch (e) {}
+              h = h.toLowerCase().replace(/^www\\./, '');
               if (skip.some(function (d) { return h === d || h.endsWith('.' + d); })) return;
               \(consent)
             })();
