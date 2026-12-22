@@ -67,3 +67,20 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: FullSurfer
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(APP_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
+  # Pure logic only (Sources/Core), so no host app is needed.
+  FullSurferTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, Sources/Core]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+schemes:
+  FullSurfer:
+    build:
+      targets:
+        FullSurfer: all
+    test:
+      targets: [FullSurferTests]
