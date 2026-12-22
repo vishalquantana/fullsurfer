@@ -50,7 +50,7 @@ FullSurfer collects nothing about you. It has no account, no analytics and no ad
 - **Keywords (max 100):** browser,fullscreen,full screen,web,gestures,foldable,tabs,presenter,slides,reader,minimal,private
 - **Support URL:** https://fullsurfer.quantana.app/support
 - **Marketing URL:** https://fullsurfer.quantana.app
-- **Screenshots (6.9-inch iPhone):** `store/screenshots/iphone-6.9/` in this order: 1-full-screen, 2-curved-tabs, 3-menu, 4-gestures. App Store Connect scales them for smaller iPhones.
+- **Screenshots (6.9-inch iPhone):** `store/screenshots/iphone-6.9/` in this order: 1-full-screen, 2-curved-tabs, 3-menu, 4-gestures. Then the 1.1 shots from `store/screenshots/v1.1/`: bubble, reader, private-tabs (duo-bubble and duo-reader for the Duo listing). App Store Connect scales them for smaller iPhones.
 - **Build:** 1.1 (5)
 
 ## App Review information
@@ -63,6 +63,7 @@ FullSurfer is a full-screen web browser. There is deliberately no visible toolba
 2. Pinch in on a page that is fully zoomed out to open the curved tab view.
 3. Two-finger swipe left/right to switch tabs, down to reload. Swipe in from the screen edge to go back or forward.
 4. In the menu, the arrows button turns taps at the left and right edges of a page into arrow-key presses, used for presenting web slide decks.
+5. Double tap a page for quick actions in a small bubble: Reader, Private (a private tab), Allow here (turns blocking off for that site) and Zoom. A single tap or a scroll closes it.
 No account or sign-in is needed. The app collects no data.
 
 Since the 21 Dec 2026 "Information Needed" request, the Notes also carry the full reply in `store/REVIEW-REPLY.md`.
