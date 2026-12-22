@@ -9,7 +9,14 @@ targets:
   FullSurfer:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources:
+      - path: Sources
+        excludes: [Resources/Blocklists/VERSION, Resources/Blocklists/LICENSE]
+      # Files without an extension get no build phase by default, so bundle these two by hand.
+      - path: Sources/Resources/Blocklists/VERSION
+        buildPhase: resources
+      - path: Sources/Resources/Blocklists/LICENSE
+        buildPhase: resources
     dependencies:
       - target: ShareExtension
       - target: FullSurferWatch

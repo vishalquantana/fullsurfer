@@ -1,0 +1,8 @@
+The blocklist-*.json files in this folder are derived from EasyList and EasyPrivacy
+(https://easylist.to), by The EasyList authors.
+
+They are licensed under the Creative Commons Attribution-ShareAlike 3.0 Unported
+licence (CC BY-SA 3.0): https://creativecommons.org/licenses/by-sa/3.0/
+
+They were converted to WebKit content-blocker rules by Tools/blocklists in this
+repository. Only the rules WebKit can express were kept; the rest were dropped.
