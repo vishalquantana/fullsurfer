@@ -104,6 +104,7 @@ final class BrowserModel: NSObject, ObservableObject {
     /// Set by the bubble's Zoom button; WebContainer performs the zoom at this point and clears it.
     @Published var zoomRequest: CGPoint?
     private var bubbleWork: DispatchWorkItem?
+    private var bubbleShownAt: CFTimeInterval = 0
 
     private var toastWork: DispatchWorkItem?
     private var blockLists: [WKContentRuleList] = []
@@ -686,7 +687,15 @@ final class BrowserModel: NSObject, ObservableObject {
 
     func showBubble(at point: CGPoint) {
         bubble = point
+        bubbleShownAt = CACurrentMediaTime()
         scheduleBubbleHide()
+    }
+
+    /// A single tap on the page dismisses the bubble. The second tap of the double tap that
+    /// just opened it fires the same tap recognizer, in either order, so ignore taps right after.
+    func hideBubbleForTap() {
+        guard CACurrentMediaTime() - bubbleShownAt > 0.35 else { return }
+        hideBubble()
     }
 
     func hideBubble() {
@@ -707,7 +716,7 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     #if DEBUG
-    func pinBubble(at point: CGPoint) { bubbleWork?.cancel(); bubble = point }
+    func pinBubble(at point: CGPoint) { bubbleWork?.cancel(); bubble = point; bubbleShownAt = CACurrentMediaTime() }
     #endif
 
     private nonisolated static func snapshotFile(_ id: UUID) -> URL {

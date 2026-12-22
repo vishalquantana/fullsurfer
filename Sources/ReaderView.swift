@@ -26,6 +26,13 @@ struct ReaderView: UIViewRepresentable {
         let dbl = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTap(_:)))
         dbl.numberOfTapsRequired = 2
         wv.addGestureRecognizer(dbl)
+        // A tap or a scroll in the reader closes the bubble, and still reaches the page.
+        let outside = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.singleTap))
+        outside.cancelsTouchesInView = false
+        outside.delaysTouchesEnded = false
+        outside.delegate = context.coordinator
+        wv.addGestureRecognizer(outside)
+        wv.scrollView.panGestureRecognizer.addTarget(context.coordinator, action: #selector(Coordinator.scrolled))
         load(into: wv)
         context.coordinator.loaded = article
         return wv
@@ -49,7 +56,7 @@ struct ReaderView: UIViewRepresentable {
         wv.loadHTMLString(html, baseURL: article.url)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, UIGestureRecognizerDelegate {
         let model: BrowserModel
         var loaded: ReaderArticle?
         init(model: BrowserModel) { self.model = model }
@@ -74,5 +81,11 @@ struct ReaderView: UIViewRepresentable {
             let p = g.location(in: g.view?.window)
             Task { @MainActor in self.model.showBubble(at: p) }
         }
+
+        @objc func singleTap() { Task { @MainActor in self.model.hideBubbleForTap() } }
+        @objc func scrolled() { Task { @MainActor in self.model.hideBubble() } }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }

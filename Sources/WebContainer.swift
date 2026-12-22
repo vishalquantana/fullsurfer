@@ -60,6 +60,13 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
         view.addGestureRecognizer(zoomTap)
         doubleTap = zoomTap
 
+        let outside = UITapGestureRecognizer(target: self, action: #selector(singleTapped))
+        outside.cancelsTouchesInView = false
+        outside.delaysTouchesEnded = false
+        outside.delegate = self
+        view.addGestureRecognizer(outside)
+        dismissTap = outside
+
         for edge in [UIRectEdge.left, .right] {
             let pan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgeSwiped(_:)))
             pan.edges = edge
@@ -87,6 +94,10 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
     }
 
     private weak var doubleTap: UITapGestureRecognizer?
+    private weak var dismissTap: UITapGestureRecognizer?
+
+    // Any one-finger tap on the page closes the bubble; the tap still reaches the page.
+    @objc private func singleTapped() { model.hideBubbleForTap() }
 
     // Double tap shows the quick-action bubble. Zoom is one of its buttons.
     @objc private func doubleTapped(_ g: UITapGestureRecognizer) {
@@ -170,6 +181,8 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
     // Give the panel tap priority over the web view's two-finger zoom-out tap.
     func gestureRecognizer(_ g: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        // The dismiss tap never waits on, or holds up, anything.
+        if g === dismissTap || other === dismissTap { return false }
         // Ours replaces the web view's own double-tap zoom, so the two never both fire.
         if g === doubleTap, let tap = other as? UITapGestureRecognizer,
            tap.numberOfTapsRequired == 2, tap.numberOfTouchesRequired == 1 { return true }
@@ -177,7 +190,13 @@ final class WebContainerController: UIViewController, UIGestureRecognizerDelegat
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer,
+                           shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+        false
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        if g === dismissTap || other === dismissTap { return true }
         // The overview pinch only watches; it never takes zoom away from the page.
         if g === overviewPinch || other === overviewPinch { return true }
         if other is UIPinchGestureRecognizer || other is UIScreenEdgePanGestureRecognizer { return false }
